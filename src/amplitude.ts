@@ -1,4 +1,4 @@
-import * as amplitude from '@amplitude/analytics-browser';
+import * as amplitude from "@amplitude/analytics-browser";
 
 // The API key is injected at build time via webpack's DefinePlugin
 // (AMPLITUDE_API_KEY). When it's absent — e.g. cloning the repo without a

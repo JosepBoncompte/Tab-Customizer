@@ -1,0 +1,162 @@
+// Background service worker. Applies stored customizations on navigation,
+// restores tabs on request, and points uninstall at a help page.
+
+import { setTabProperties, restoreTabProperties } from "./lib/favicon";
+import { ExtensionMessage, TABIFY_FAVICON_ID } from "./lib/types";
+import {
+    clearAllSiteCustomizations,
+    clearCustomization,
+    clearSiteCustomization,
+    getAllTabCustomizations,
+    getCustomization,
+    getSiteCustomization,
+} from "./lib/storage";
+
+// Help page shown on uninstall (the only thing that can run post-uninstall).
+// Explains how to clear a genuinely stuck favicon (clear "Cached images and
+// files") instead of recreating a profile.
+// TODO(owner): replace with the real hosted help URL.
+const UNINSTALL_HELP_URL =
+    "https://github.com/JosepBoncompte/Tab-Customizer#stuck-favicon";
+
+chrome.runtime.onMessage.addListener(
+    (message: ExtensionMessage, _sender, sendResponse) => {
+        switch (message?.type) {
+            case "apply":
+                applyToTab(
+                    message.tabId,
+                    message.title,
+                    message.faviconDataUrl
+                );
+                sendResponse();
+                return false;
+            case "restoreTab":
+                void restoreTab(message.tabId).then(() => sendResponse());
+                return true; // async response
+            case "restoreAll":
+                void restoreAllTabs().then((count) =>
+                    sendResponse({ restored: count })
+                );
+                return true;
+            default:
+                sendResponse();
+                return false;
+        }
+    }
+);
+
+// Re-apply a customization once a load completes. Prefer the tab's own record
+// (scoped to its origin); otherwise fall back to a per-site memory.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status !== "complete" || !tab.url) return;
+    void reapply(tabId, tab.url);
+});
+
+// On tab close, drop its (tab-keyed) customization. Per-site memories persist.
+chrome.tabs.onRemoved.addListener((tabId) => {
+    void clearCustomization(tabId);
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+    try {
+        chrome.runtime.setUninstallURL(UNINSTALL_HELP_URL);
+    } catch {
+        /* setUninstallURL may be unavailable in some contexts; ignore */
+    }
+});
+
+async function reapply(tabId: number, url: string): Promise<void> {
+    const tabCust = await getCustomization(tabId);
+    if (
+        tabCust &&
+        (tabCust.customTitle || tabCust.customFaviconDataUrl) &&
+        sameOrigin(tabCust.url, url)
+    ) {
+        applyToTab(tabId, tabCust.customTitle, tabCust.customFaviconDataUrl);
+        return;
+    }
+
+    const site = await getSiteCustomization(url);
+    if (site && (site.customTitle || site.customFaviconDataUrl)) {
+        applyToTab(tabId, site.customTitle, site.customFaviconDataUrl);
+    }
+}
+
+// Inject the title/favicon change, guarding pages we can't script
+// (chrome://, the Web Store, strict-CSP pages).
+function applyToTab(
+    tabId: number,
+    title: string,
+    faviconDataUrl: string
+): void {
+    if (typeof tabId !== "number") return;
+    chrome.scripting.executeScript(
+        {
+            target: { tabId },
+            func: setTabProperties,
+            args: [title || "", faviconDataUrl || "", TABIFY_FAVICON_ID],
+        },
+        () => void chrome.runtime.lastError
+    );
+}
+
+// Remove our customization from a single tab, clear its records, and reload so
+// the page re-advertises its own favicon/title (which Chrome re-caches).
+function restoreTab(tabId: number): Promise<void> {
+    return new Promise((resolve) => {
+        if (typeof tabId !== "number") {
+            resolve();
+            return;
+        }
+        chrome.tabs.get(tabId, (tab) => {
+            const url = chrome.runtime.lastError ? undefined : tab?.url;
+            chrome.scripting.executeScript(
+                {
+                    target: { tabId },
+                    func: restoreTabProperties,
+                    args: [TABIFY_FAVICON_ID],
+                },
+                async () => {
+                    void chrome.runtime.lastError;
+                    await clearCustomization(tabId);
+                    if (url) await clearSiteCustomization(url);
+                    chrome.tabs.reload(tabId, () => {
+                        void chrome.runtime.lastError;
+                        resolve();
+                    });
+                }
+            );
+        });
+    });
+}
+
+// Restore every customized tab (the pre-uninstall safety net). Live tabs are
+// restored + reloaded; records for closed tabs are dropped. Per-site memories
+// are cleared so nothing re-applies later.
+async function restoreAllTabs(): Promise<number> {
+    const records = await getAllTabCustomizations();
+    await Promise.all(
+        records.map(
+            ({ tabId }) =>
+                new Promise<void>((done) => {
+                    chrome.tabs.get(tabId, (tab) => {
+                        if (chrome.runtime.lastError || !tab) {
+                            void clearCustomization(tabId).then(done);
+                            return;
+                        }
+                        void restoreTab(tabId).then(done);
+                    });
+                })
+        )
+    );
+    await clearAllSiteCustomizations();
+    return records.length;
+}
+
+function sameOrigin(a: string, b: string): boolean {
+    try {
+        return new URL(a).origin === new URL(b).origin;
+    } catch {
+        return false;
+    }
+}

@@ -1,35 +1,25 @@
-import data from '@emoji-mart/data'
-import Picker from '@emoji-mart/react'
-import { init } from 'emoji-mart'
-import i18n from '@emoji-mart/data/i18n/fr.json'
+import { EmojiPicker as Frimousse } from "frimousse";
+import "./emoji-picker.css";
 
-import {useEffect} from "react";
-type props={
-    onSelectedEmoji:(emoji:any)=>void
-    close:()=>void
-    isVisible:boolean
-}
-export const EmojiPicker=({onSelectedEmoji, close, isVisible}:props)=> {
-    useEffect(() => {
-        init({ data: data })
-    },[]);
+type Props = {
+    /** Called with the selected emoji's native character (e.g. "🔥"). */
+    onSelectedEmoji: (emoji: string) => void;
+};
 
+// Lightweight, dependency-free emoji picker. Emoji data is fetched on demand
+// (with a Loading state) rather than bundled, keeping the popup small.
+export const EmojiPicker = ({ onSelectedEmoji }: Props) => {
     return (
-        <div
-            style={{
-                display: isVisible ? 'flex' : 'none',
-                justifyContent: 'center',
-                alignItems: 'center',
-                //position: 'absolute',
-                width:"100%", height:"100%", zIndex: 2,
-                
-            }}
+        <Frimousse.Root
+            className="tabify-emoji-picker"
+            onEmojiSelect={({ emoji }) => onSelectedEmoji(emoji)}
         >
-            <Picker data={data} onEmojiSelect={onSelectedEmoji} searchPosition={'static'} onClickOutside={close}
-                    locale={'es'} i18n={i18n} theme='light'
-                    previewPosition={'none'}
-                    icons={ 'solid'}
-            />
-        </div>
-    )
-}
+            <Frimousse.Search placeholder="Search emoji…" />
+            <Frimousse.Viewport>
+                <Frimousse.Loading>Loading…</Frimousse.Loading>
+                <Frimousse.Empty>No emoji found.</Frimousse.Empty>
+                <Frimousse.List />
+            </Frimousse.Viewport>
+        </Frimousse.Root>
+    );
+};

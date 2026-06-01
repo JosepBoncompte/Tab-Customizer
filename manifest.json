@@ -1,11 +1,11 @@
 {
-    "version": "1.5.0",
+    "version": "1.6.0",
     "manifest_version": 3,
     "name": "Tab Customizer",
     "description": "Change the icon and title of any tab!",
     "action": {
-        "default_popup": "./dist/src/index.html",
-        "default_title": "Tabify"
+        "default_popup": "dist/src/index.html",
+        "default_title": "Tab Customizer"
     },
     "host_permissions": [
         "https://*/*",
@@ -25,7 +25,7 @@
         }
     ],
     "background": {
-        "service_worker": "./src/background.js"
+        "service_worker": "dist/src/background.js"
     },
     "icons": {
         "16": "./public/icon.png",
