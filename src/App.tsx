@@ -118,7 +118,9 @@ useEffect(()=>{
                     newEmojiBase64=createEmojiBase64(emoji.trim())??"";
                 }
                 amplitude.track("Submit", {status: "send", title: title, emoji: emoji, tabUrl: tabs[0].url, tab: tabs[0]})
-                chrome.storage.local.set({[tabId]:{name: title , icon: "", emoji:newEmojiBase64, emojiText:emoji}});
+                // Store the tab's URL so the background worker only re-applies the
+                // customization on the same origin (tab ids get reused by Chrome).
+                chrome.storage.local.set({[tabId]:{name: title , icon: "", emoji:newEmojiBase64, emojiText:emoji, url: tabs[0].url || ""}});
                 chrome.runtime.sendMessage({type: "changeTabProperties", tabId: tabId, newTitle: title, newIcon:"", newEmoji: newEmojiBase64},()=>{
                     // checkChangesAreCorrect(tabId,newTitle,newEmojiBase64)
                 });
@@ -158,12 +160,19 @@ useEffect(()=>{
             chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
                 const tabId = tabs[0].id;
                 if(!tabId) return
-                chrome.storage.local.set({[tabId]:{name: "", icon: "" , emoji:"", emojiText:""}},()=>{
-                    chrome.tabs.reload(tabId)
-                });
+                // Background removes our injected favicon link, clears storage, and
+                // reloads the tab so the page re-advertises its original favicon/title.
+                chrome.runtime.sendMessage({type: "restoreTab", tabId})
             })
+        }
 
-
+        function handleRestoreAll(){
+            amplitude.track("RestoreAll", {status: "clicked"})
+            setTitle("")
+            setEmoji("")
+            // Restore every customized tab to its original favicon/title. The
+            // safety net to run before uninstalling so nothing gets left "stuck".
+            chrome.runtime.sendMessage({type: "restoreAll"})
         }
         function submitRandomTab(){
             generateRandomTab()
@@ -207,6 +216,10 @@ useEffect(()=>{
                     submitRandomTab()
                 }
                 }>🔀</button>
+                <button id="restoreAllBtn" className="restoreAllBtn" onClick={handleRestoreAll}
+                        title="Restore every tab's original icon & title (run this before uninstalling)">
+                    Restore all tabs
+                </button>
             </div>            {
             showEmojiPicker &&(
             <EmojiPicker onSelectedEmoji={handleChooseEmoji} close={() =>{

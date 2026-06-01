@@ -123,6 +123,13 @@ em{
     font-weight: lighter;
 }
 
+.submitButtonDiv{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
 .randomTabBtn{
     padding: 4px 8px;
     color: white;
@@ -131,6 +138,19 @@ em{
     cursor: pointer;
     background-color: transparent;
     font-size: 28px;
+}
+
+.restoreAllBtn{
+    padding: 6px 12px;
+    color: #444;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    background-color: #f5f5f5;
+    font-size: 13px;
+}
+.restoreAllBtn:hover{
+    background-color: #ebebeb;
 }
 
 .errorMessage{

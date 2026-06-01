@@ -1,4 +1,5 @@
 const path = require("path");
+const webpack = require("webpack");
 const HTMLPlugin = require("html-webpack-plugin");
 const CopyPlugin = require("copy-webpack-plugin")
 
@@ -32,6 +33,14 @@ module.exports = {
         ],
     },
     plugins: [
+        new webpack.DefinePlugin({
+            "process.env.AMPLITUDE_API_KEY": JSON.stringify(
+                process.env.AMPLITUDE_API_KEY || ""
+            ),
+            "process.env.NODE_ENV": JSON.stringify(
+                process.env.NODE_ENV || "production"
+            ),
+        }),
         new CopyPlugin({
             patterns: [
                 { from: "manifest.json", to: "../manifest.json" },
