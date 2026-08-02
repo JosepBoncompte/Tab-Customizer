@@ -62,7 +62,7 @@ function getHtmlPlugins(chunks) {
     return chunks.map(
         (chunk) =>
             new HTMLPlugin({
-                title: "React extension",
+                title: "Tab Customizer",
                 filename: `${chunk}.html`,
                 chunks: [chunk],
             })
