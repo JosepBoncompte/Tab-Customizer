@@ -5,6 +5,7 @@ import { setTabProperties, restoreTabProperties } from "./lib/favicon";
 import {
     ExtensionMessage,
     SavedCustomization,
+    Scope,
     TABIFY_FAVICON_ID,
 } from "./lib/types";
 import { hasSavedContent, tabMatchesForgetTarget } from "./lib/manage";
@@ -205,10 +206,13 @@ async function restoreAllTabs(): Promise<number> {
 }
 
 // Drop a single url:/site: record from the manage view and restore+reload any
-// open tabs it currently applies to. Also clears each matched tab's own
-// tab-keyed record — otherwise reapply() would re-fetch it (tab tier wins
-// lookup precedence) the instant the reload completes, undoing the forget.
-async function forgetCustomization(
+// open tabs it currently applies to. A matched tab's own numeric record is
+// only cleared when that record's own scope IS the tier being forgotten —
+// matching by url/origin alone doesn't mean a tab's tab-scoped ("just this
+// tab") record derives from it. An unrelated tab-scoped record on the same
+// url/origin survives the sweep's restore+reload and re-applies via
+// reapply()'s tab-tier-wins precedence once the reload completes.
+export async function forgetCustomization(
     target: Extract<ExtensionMessage, { type: "forget" }>
 ): Promise<void> {
     if (target.url) {
@@ -216,6 +220,11 @@ async function forgetCustomization(
     } else if (target.origin) {
         await clearSiteCustomization(target.origin);
     }
+    const forgottenTier: Scope | undefined = target.url
+        ? "url"
+        : target.origin
+          ? "site"
+          : undefined;
     const tabs = await chrome.tabs.query({});
     await Promise.all(
         tabs.map(async (tab) => {
@@ -240,7 +249,10 @@ async function forgetCustomization(
             } catch {
                 /* unscriptable tab (CSP, discarded) — skip */
             }
-            await clearCustomization(tabId);
+            const tabCust = await getCustomization(tabId);
+            if (tabCust && tabCust.scope === forgottenTier) {
+                await clearCustomization(tabId);
+            }
         })
     );
 }

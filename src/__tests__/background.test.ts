@@ -1,11 +1,18 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { installChromeMock } from "../test/chrome-mock";
+import { ChromeMock, installChromeMock } from "../test/chrome-mock";
 import {
+    getCustomization,
+    getSiteCustomization,
+    getUrlCustomization,
     setCustomization,
     setSiteCustomization,
     setUrlCustomization,
 } from "../lib/storage";
-import { SavedCustomization, TabCustomization } from "../lib/types";
+import {
+    ExtensionMessage,
+    SavedCustomization,
+    TabCustomization,
+} from "../lib/types";
 
 // background.ts registers chrome.* listeners at module scope, so the mock
 // must be installed before it's (dynamically) imported — a static top-level
@@ -14,14 +21,20 @@ let lookupCustomization: (
     tabId: number,
     url: string
 ) => Promise<SavedCustomization | undefined>;
+let forgetCustomization: (
+    target: Extract<ExtensionMessage, { type: "forget" }>
+) => Promise<void>;
 
 beforeAll(async () => {
     installChromeMock();
-    ({ lookupCustomization } = await import("../background"));
+    ({ lookupCustomization, forgetCustomization } =
+        await import("../background"));
 });
 
+let mock: ChromeMock;
+
 beforeEach(() => {
-    installChromeMock();
+    mock = installChromeMock();
 });
 
 const URL_CUST: SavedCustomization = {
@@ -94,5 +107,93 @@ describe("lookupCustomization", () => {
 
     it("returns undefined when nothing is stored", async () => {
         expect(await lookupCustomization(1, "https://a.com/x")).toBeUndefined();
+    });
+});
+
+const SITE_SCOPED_TAB_CUST: TabCustomization = {
+    ...TAB_CUST,
+    customTitle: "Site-scoped tab record",
+    scope: "site",
+};
+
+describe("forgetCustomization", () => {
+    it("(a) clears a matched tab's own record when its scope is the tier being forgotten (site)", async () => {
+        await setCustomization(1, {
+            ...SITE_SCOPED_TAB_CUST,
+            url: "https://a.com/x",
+        });
+        mock.tabs.push({ id: 1, url: "https://a.com/x" });
+        mock.executeScriptBehavior[1] = true;
+
+        await forgetCustomization({ type: "forget", origin: "https://a.com" });
+
+        expect(await getCustomization(1)).toBeUndefined();
+        expect(mock.reloadedTabIds).toContain(1);
+    });
+
+    // The data-loss case from code review: Tab B shares an origin with the
+    // site being forgotten, but its own tab record is independently scoped
+    // "tab" ("Just this tab") and was never persisted to url:/site: storage.
+    // Matching by origin must not imply Tab B's own record derives from the
+    // site tier.
+    it("(b) does NOT clear a matched tab's own record when its scope is unrelated (tab)", async () => {
+        await setCustomization(2, { ...TAB_CUST, url: "https://a.com/y" });
+        mock.tabs.push({ id: 2, url: "https://a.com/y" });
+        mock.executeScriptBehavior[2] = true;
+
+        await forgetCustomization({ type: "forget", origin: "https://a.com" });
+
+        expect(await getCustomization(2)).toEqual({
+            ...TAB_CUST,
+            url: "https://a.com/y",
+        });
+        // Still swept (it matched the origin) and reloaded — it survives via
+        // lookupCustomization's tab-tier-wins precedence once the page
+        // finishes loading and reapply() runs (see the lookupCustomization
+        // suite above), not because the sweep skipped it.
+        expect(mock.reloadedTabIds).toContain(2);
+    });
+
+    it("(c) does not touch tabs on other pages of the same origin when forgetting a url target", async () => {
+        await setCustomization(3, { ...TAB_CUST, url: "https://a.com/other" });
+        mock.tabs.push({ id: 3, url: "https://a.com/other" });
+        mock.executeScriptBehavior[3] = true;
+
+        await forgetCustomization({ type: "forget", url: "https://a.com/x" });
+
+        expect(await getCustomization(3)).toEqual({
+            ...TAB_CUST,
+            url: "https://a.com/other",
+        });
+        expect(mock.reloadedTabIds).not.toContain(3);
+    });
+
+    it("(d) a tab whose injection throws doesn't prevent other matched tabs from being processed", async () => {
+        mock.tabs.push(
+            { id: 4, url: "https://a.com/x" },
+            { id: 5, url: "https://a.com/x" }
+        );
+        mock.executeScriptBehavior[4] = "throw";
+        mock.executeScriptBehavior[5] = true;
+
+        await forgetCustomization({ type: "forget", url: "https://a.com/x" });
+
+        expect(mock.reloadedTabIds).toEqual([5]);
+    });
+
+    it("(e) clears the site: record itself", async () => {
+        await setSiteCustomization("https://a.com", SITE_CUST);
+
+        await forgetCustomization({ type: "forget", origin: "https://a.com" });
+
+        expect(await getSiteCustomization("https://a.com")).toBeUndefined();
+    });
+
+    it("(e) clears the url: record itself", async () => {
+        await setUrlCustomization("https://a.com/x", URL_CUST);
+
+        await forgetCustomization({ type: "forget", url: "https://a.com/x" });
+
+        expect(await getUrlCustomization("https://a.com/x")).toBeUndefined();
     });
 });
