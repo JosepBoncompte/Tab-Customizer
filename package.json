@@ -3,7 +3,6 @@
   "version": "1.6.0",
   "private": true,
   "dependencies": {
-    "@amplitude/analytics-browser": "^2.6.1",
     "frimousse": "^0.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

@@ -24,15 +24,35 @@ export function installChromeMock(): ChromeMock {
     const executeScriptBehavior: Record<number, boolean | "throw"> = {};
 
     const local = {
-        get(keys: string[] | null, cb: (res: Record<string, unknown>) => void) {
-            if (keys === null) return cb({ ...data });
+        // Supports both the callback form (storage.ts's array-of-keys calls)
+        // and the promise form with a bare key string (track.ts's deviceId).
+        get(
+            keys: string | string[] | null,
+            cb?: (res: Record<string, unknown>) => void
+        ): void | Promise<Record<string, unknown>> {
+            const list = keys === null ? null : ([] as string[]).concat(keys);
             const res: Record<string, unknown> = {};
-            for (const k of keys) if (k in data) res[k] = data[k];
-            cb(res);
+            if (list === null) {
+                Object.assign(res, data);
+            } else {
+                for (const k of list) if (k in data) res[k] = data[k];
+            }
+            if (cb) {
+                cb(res);
+                return undefined;
+            }
+            return Promise.resolve(res);
         },
-        set(items: Record<string, unknown>, cb: () => void) {
+        set(
+            items: Record<string, unknown>,
+            cb?: () => void
+        ): void | Promise<void> {
             Object.assign(data, items);
-            cb();
+            if (cb) {
+                cb();
+                return undefined;
+            }
+            return Promise.resolve();
         },
         remove(keys: string[], cb: () => void) {
             for (const k of keys) delete data[k];
@@ -52,6 +72,7 @@ export function installChromeMock(): ChromeMock {
             setUninstallURL: noop,
             getURL: (path: string) =>
                 `chrome-extension://test-extension-id${path}`,
+            getManifest: () => ({ version: "test-version" }),
         },
         tabs: {
             onUpdated: { addListener: noop },

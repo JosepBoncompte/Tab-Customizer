@@ -11,7 +11,6 @@ import {
 import { CustomizationList } from "./CustomizationList";
 import { EmojiPicker } from "./EmojiPicker";
 import { TabEmulator } from "./TabEmulator";
-import amplitude from "./amplitude";
 import {
     EMPTY_CUSTOMIZATION,
     isCustomized,
@@ -30,6 +29,7 @@ import {
     setSiteCustomization,
     setUrlCustomization,
 } from "./lib/storage";
+import { track } from "./lib/track";
 import { ExtensionMessage, SavedCustomization, Scope } from "./lib/types";
 
 type Mode = "dark" | "light";
@@ -186,10 +186,15 @@ export const App = () => {
                 }
                 setTabId(id);
                 setTabUrl(tab.url ?? "");
-                setCanCustomize(isScriptable(tab.url));
-                amplitude.track("Opened", { url: tab.url });
+                const scriptable = isScriptable(tab.url);
+                setCanCustomize(scriptable);
 
                 await loadTabState(id, tab.url ?? "");
+                track("popup_opened", {
+                    hasExisting: isCustomized(savedRef.current),
+                    scope: savedRef.current.scope,
+                    scriptable,
+                });
                 setInitialized(true);
             }
         );
@@ -202,6 +207,11 @@ export const App = () => {
         if (sameCustomization({ emoji, title, scope }, savedRef.current)) {
             return;
         }
+        track("customization_applied", {
+            hasEmoji: Boolean(emoji),
+            hasTitle: Boolean(title),
+            scope,
+        });
         const color = mode === "dark" ? "#ddd" : "#222";
         const faviconDataUrl = emoji ? emojiToFaviconDataUrl(emoji, color) : "";
 
@@ -264,18 +274,21 @@ export const App = () => {
 
     const handleToggleEmojiPicker = (event: MouseEvent<HTMLInputElement>) => {
         event.stopPropagation();
-        setShowEmojiPicker((v) => !v);
-        amplitude.track("EmojiPicker", { status: "toggled" });
+        setShowEmojiPicker((v) => {
+            const next = !v;
+            if (next) track("emoji_picker_opened");
+            return next;
+        });
     };
 
     const handleChooseEmoji = (selected: string) => {
         setEmoji(selected);
         setShowEmojiPicker(false);
-        amplitude.track("EmojiPicker", { status: "selected", emoji: selected });
+        track("emoji_selected");
     };
 
     const handleReset = () => {
-        amplitude.track("Reset", { status: "clicked" });
+        track("tab_reset");
         // Only reload if there's actually something to restore — persisted,
         // typed but not yet saved, or previously applied to the live page
         // (which clearing storage/inputs alone can't undo, e.g. a stuck title).
@@ -294,7 +307,7 @@ export const App = () => {
     };
 
     const handleRestoreAll = () => {
-        amplitude.track("RestoreAll", { status: "clicked" });
+        track("restore_all");
         setTitle("");
         setEmoji("");
         setScope("tab");
@@ -309,7 +322,7 @@ export const App = () => {
     // than guessing blank, since a coexisting lower-precedence tier (e.g. a
     // site record surviving a forgotten page record) may still apply.
     const handleForget = (target: ForgetTarget) => {
-        amplitude.track("manage_forget_clicked");
+        track("manage_forget_clicked");
         const affectsCurrentTab =
             Boolean(tabUrl) && tabMatchesForgetTarget(tabUrl, target);
         sendMessage({ type: "forget", ...target }, () => {
@@ -320,7 +333,7 @@ export const App = () => {
     };
 
     const handleRandom = () => {
-        amplitude.track("RandomTab", { status: "clicked" });
+        track("random_clicked");
         setTitle(
             RANDOM_TITLES[Math.floor(Math.random() * RANDOM_TITLES.length)]
         );
