@@ -14,14 +14,23 @@ import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
 import {
     clearCustomization,
     clearSiteCustomization,
+    clearUrlCustomization,
     getCustomization,
     getSiteCustomization,
+    getUrlCustomization,
     setCustomization,
     setSiteCustomization,
+    setUrlCustomization,
 } from "./lib/storage";
-import { ExtensionMessage } from "./lib/types";
+import { ExtensionMessage, SavedCustomization, Scope } from "./lib/types";
 
 type Mode = "dark" | "light";
+
+const SCOPE_OPTIONS: Array<{ value: Scope; label: string }> = [
+    { value: "tab", label: "Just this tab" },
+    { value: "url", label: "This page" },
+    { value: "site", label: "This whole site" },
+];
 
 const RANDOM_TITLES = [
     "Docs",
@@ -69,7 +78,7 @@ export const App = () => {
     const [mode, setMode] = useState<Mode>("light");
     const [emoji, setEmoji] = useState("");
     const [title, setTitle] = useState("");
-    const [perSite, setPerSite] = useState(false);
+    const [scope, setScope] = useState<Scope>("tab");
     const [showEmojiPicker, setShowEmojiPicker] = useState(false);
     const [tabId, setTabId] = useState<number | null>(null);
     const [tabUrl, setTabUrl] = useState("");
@@ -102,17 +111,28 @@ export const App = () => {
                 setCanCustomize(isScriptable(tab.url));
                 amplitude.track("Opened", { url: tab.url });
 
+                // Precedence: tab record (its own saved scope) -> url record
+                // ("this page") -> site record ("this whole site"). If both a
+                // url and a site record exist for this page, the url record
+                // wins — it's the more specific match.
                 const existing = await getCustomization(id);
                 if (existing && (existing.customTitle || existing.emojiText)) {
                     setTitle(existing.customTitle);
                     setEmoji(existing.emojiText);
-                    setPerSite(existing.perSite);
+                    setScope(existing.scope);
                 } else if (tab.url) {
-                    const site = await getSiteCustomization(tab.url);
-                    if (site) {
-                        setTitle(site.customTitle);
-                        setEmoji(site.emojiText);
-                        setPerSite(true);
+                    const urlCust = await getUrlCustomization(tab.url);
+                    if (urlCust) {
+                        setTitle(urlCust.customTitle);
+                        setEmoji(urlCust.emojiText);
+                        setScope("url");
+                    } else {
+                        const site = await getSiteCustomization(tab.url);
+                        if (site) {
+                            setTitle(site.customTitle);
+                            setEmoji(site.emojiText);
+                            setScope("site");
+                        }
                     }
                 }
                 setInitialized(true);
@@ -130,28 +150,33 @@ export const App = () => {
         // removes our injected link).
         if (!emoji && !title) {
             void clearCustomization(tabId);
-            if (tabUrl) void clearSiteCustomization(tabUrl);
+            if (tabUrl) {
+                void clearUrlCustomization(tabUrl);
+                void clearSiteCustomization(tabUrl);
+            }
         } else {
-            void setCustomization(tabId, {
+            const saved: SavedCustomization = {
                 emojiText: emoji,
                 customTitle: title,
                 customFaviconDataUrl: faviconDataUrl,
-                url: tabUrl,
-                perSite,
-            });
-            if (perSite && tabUrl) {
-                void setSiteCustomization(tabUrl, {
-                    emojiText: emoji,
-                    customTitle: title,
-                    customFaviconDataUrl: faviconDataUrl,
-                });
-            } else if (tabUrl) {
-                void clearSiteCustomization(tabUrl);
+            };
+            void setCustomization(tabId, { ...saved, url: tabUrl, scope });
+            if (tabUrl) {
+                if (scope === "url") {
+                    void setUrlCustomization(tabUrl, saved);
+                    void clearSiteCustomization(tabUrl);
+                } else if (scope === "site") {
+                    void setSiteCustomization(tabUrl, saved);
+                    void clearUrlCustomization(tabUrl);
+                } else {
+                    void clearUrlCustomization(tabUrl);
+                    void clearSiteCustomization(tabUrl);
+                }
             }
         }
 
         sendMessage({ type: "apply", tabId, title, faviconDataUrl });
-    }, [tabId, canCustomize, mode, emoji, title, tabUrl, perSite]);
+    }, [tabId, canCustomize, mode, emoji, title, tabUrl, scope]);
 
     // Single debounced write whenever the inputs settle.
     useEffect(() => {
@@ -184,7 +209,7 @@ export const App = () => {
         amplitude.track("Reset", { status: "clicked" });
         setTitle("");
         setEmoji("");
-        setPerSite(false);
+        setScope("tab");
         if (tabId != null) sendMessage({ type: "restoreTab", tabId });
     };
 
@@ -192,7 +217,7 @@ export const App = () => {
         amplitude.track("RestoreAll", { status: "clicked" });
         setTitle("");
         setEmoji("");
-        setPerSite(false);
+        setScope("tab");
         sendMessage({ type: "restoreAll" });
     };
 
@@ -227,15 +252,26 @@ export const App = () => {
                 </p>
             )}
 
-            <label className="perSiteToggle">
-                <input
-                    type="checkbox"
-                    checked={perSite}
-                    disabled={!canCustomize}
-                    onChange={(e) => setPerSite(e.target.checked)}
-                />
-                Remember for this whole site
-            </label>
+            <div
+                className="scopeControl"
+                role="radiogroup"
+                aria-label="Remember this customization"
+            >
+                <span className="scopeLabel">Remember:</span>
+                {SCOPE_OPTIONS.map((option) => (
+                    <label key={option.value} className="scopeOption">
+                        <input
+                            type="radio"
+                            name="scope"
+                            value={option.value}
+                            checked={scope === option.value}
+                            disabled={!canCustomize}
+                            onChange={() => setScope(option.value)}
+                        />
+                        {option.label}
+                    </label>
+                ))}
+            </div>
 
             <div className="submitButtonDiv">
                 <button

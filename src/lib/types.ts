@@ -4,28 +4,29 @@
 // Kept stable (legacy value) so we also clean up links from older versions.
 export const TABIFY_FAVICON_ID = "dynamic-favicon-by-tabify-extension-123";
 
-// Storage key prefix for per-site (origin-keyed) customizations.
+// Storage key prefixes for the two restart-persistent tiers.
+export const URL_KEY_PREFIX = "url:";
 export const SITE_KEY_PREFIX = "site:";
 
-/** A customization stored per tab id, in chrome.storage.local. */
-export interface TabCustomization {
+/** Where a customization is remembered. Lookup precedence: tab -> url -> site. */
+export type Scope = "tab" | "url" | "site";
+
+/** What gets rendered onto a tab; stored under url:/site: keys. */
+export interface SavedCustomization {
     /** What the user typed/picked, used to repopulate the popup. */
     emojiText: string;
     /** The custom tab title. */
     customTitle: string;
     /** The emoji rendered to a base64 PNG data URL, used as the favicon. */
     customFaviconDataUrl: string;
-    /** URL of the tab when set — scopes re-application to the same origin. */
-    url: string;
-    /** When true, this is also remembered by origin (see SiteCustomization). */
-    perSite: boolean;
 }
 
-/** A customization remembered for an origin, re-applied on future visits. */
-export interface SiteCustomization {
-    emojiText: string;
-    customTitle: string;
-    customFaviconDataUrl: string;
+/** Stored per live tab id; url scopes re-application to the same origin. */
+export interface TabCustomization extends SavedCustomization {
+    /** URL of the tab when set — scopes re-application to the same origin. */
+    url: string;
+    /** Which tier (if any) this customization is also persisted under. */
+    scope: Scope;
 }
 
 /** Messages the popup sends to the background service worker. */

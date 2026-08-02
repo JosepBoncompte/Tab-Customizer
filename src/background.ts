@@ -2,14 +2,21 @@
 // restores tabs on request, and points uninstall at a help page.
 
 import { setTabProperties, restoreTabProperties } from "./lib/favicon";
-import { ExtensionMessage, TABIFY_FAVICON_ID } from "./lib/types";
 import {
-    clearAllSiteCustomizations,
+    ExtensionMessage,
+    SavedCustomization,
+    TABIFY_FAVICON_ID,
+} from "./lib/types";
+import {
+    clearAllCustomizations,
     clearCustomization,
     clearSiteCustomization,
+    clearStaleTabRecords,
+    clearUrlCustomization,
     getAllTabCustomizations,
     getCustomization,
     getSiteCustomization,
+    getUrlCustomization,
 } from "./lib/storage";
 
 // Help page shown on uninstall (the only thing that can run post-uninstall).
@@ -45,16 +52,22 @@ chrome.runtime.onMessage.addListener(
     }
 );
 
-// Re-apply a customization once a load completes. Prefer the tab's own record
-// (scoped to its origin); otherwise fall back to a per-site memory.
+// Re-apply a customization once a load completes: tab record (same-origin)
+// wins, then the page's own url record, then its site record.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status !== "complete" || !tab.url) return;
     void reapply(tabId, tab.url);
 });
 
-// On tab close, drop its (tab-keyed) customization. Per-site memories persist.
+// On tab close, drop its (tab-keyed) customization. url:/site: memories persist.
 chrome.tabs.onRemoved.addListener((tabId) => {
     void clearCustomization(tabId);
+});
+
+// Previous session's tab ids are meaningless after a browser restart — sweep
+// them so stale numeric records can't shadow a fresh tab reusing the same id.
+chrome.runtime.onStartup.addListener(() => {
+    void clearStaleTabRecords();
 });
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -65,20 +78,25 @@ chrome.runtime.onInstalled.addListener(() => {
     }
 });
 
-async function reapply(tabId: number, url: string): Promise<void> {
+// Lookup precedence: tab record (if same-origin with the current url) -> url
+// record -> site record.
+export async function lookupCustomization(
+    tabId: number,
+    url: string
+): Promise<SavedCustomization | undefined> {
     const tabCust = await getCustomization(tabId);
-    if (
-        tabCust &&
-        (tabCust.customTitle || tabCust.customFaviconDataUrl) &&
-        sameOrigin(tabCust.url, url)
-    ) {
-        applyToTab(tabId, tabCust.customTitle, tabCust.customFaviconDataUrl);
-        return;
+    if (tabCust && sameOrigin(tabCust.url, url)) {
+        return tabCust;
     }
+    const urlCust = await getUrlCustomization(url);
+    if (urlCust) return urlCust;
+    return getSiteCustomization(url);
+}
 
-    const site = await getSiteCustomization(url);
-    if (site && (site.customTitle || site.customFaviconDataUrl)) {
-        applyToTab(tabId, site.customTitle, site.customFaviconDataUrl);
+async function reapply(tabId: number, url: string): Promise<void> {
+    const cust = await lookupCustomization(tabId, url);
+    if (cust && (cust.customTitle || cust.customFaviconDataUrl)) {
+        applyToTab(tabId, cust.customTitle, cust.customFaviconDataUrl);
     }
 }
 
@@ -100,8 +118,9 @@ function applyToTab(
     );
 }
 
-// Remove our customization from a single tab, clear its records, and reload so
-// the page re-advertises its own favicon/title (which Chrome re-caches).
+// Remove our customization from a single tab, clear all three tiers for it,
+// and reload so the page re-advertises its own favicon/title (which Chrome
+// re-caches).
 function restoreTab(tabId: number): Promise<void> {
     return new Promise((resolve) => {
         if (typeof tabId !== "number") {
@@ -119,7 +138,10 @@ function restoreTab(tabId: number): Promise<void> {
                 async () => {
                     void chrome.runtime.lastError;
                     await clearCustomization(tabId);
-                    if (url) await clearSiteCustomization(url);
+                    if (url) {
+                        await clearUrlCustomization(url);
+                        await clearSiteCustomization(url);
+                    }
                     chrome.tabs.reload(tabId, () => {
                         void chrome.runtime.lastError;
                         resolve();
@@ -131,8 +153,8 @@ function restoreTab(tabId: number): Promise<void> {
 }
 
 // Restore every customized tab (the pre-uninstall safety net). Live tabs are
-// restored + reloaded; records for closed tabs are dropped. Per-site memories
-// are cleared so nothing re-applies later.
+// restored + reloaded; records for closed tabs are dropped. All persisted
+// (url:/site:) memory is cleared so nothing re-applies later.
 async function restoreAllTabs(): Promise<number> {
     const records = await getAllTabCustomizations();
     await Promise.all(
@@ -149,7 +171,7 @@ async function restoreAllTabs(): Promise<number> {
                 })
         )
     );
-    await clearAllSiteCustomizations();
+    await clearAllCustomizations();
     return records.length;
 }
 
