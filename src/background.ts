@@ -21,7 +21,6 @@ import {
 // Help page shown on uninstall (the only thing that can run post-uninstall).
 // Explains how to clear a genuinely stuck favicon (clear "Cached images and
 // files") instead of recreating a profile.
-// TODO(owner): replace with the real hosted help URL.
 const UNINSTALL_HELP_URL =
     "https://github.com/JosepBoncompte/Tab-Customizer#stuck-favicon";
 
