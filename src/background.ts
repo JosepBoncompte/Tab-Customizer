@@ -87,8 +87,12 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 
 // Previous session's tab ids are meaningless after a browser restart — sweep
 // them so stale numeric records can't shadow a fresh tab reusing the same id.
+// Held so reapply() can await it — session restore can otherwise race the
+// sweep and read a stale record before it lands (undefined after a
+// service-worker restart just means no sweep is pending in this instance).
+let staleTabSweep: Promise<void> | undefined;
 chrome.runtime.onStartup.addListener(() => {
-    void clearStaleTabRecords();
+    staleTabSweep = clearStaleTabRecords();
 });
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -116,6 +120,7 @@ export async function lookupCustomization(
 }
 
 async function reapply(tabId: number, url: string): Promise<void> {
+    if (staleTabSweep) await staleTabSweep;
     const cust = await lookupCustomization(tabId, url);
     if (cust && hasSavedContent(cust)) {
         applyToTab(tabId, cust.customTitle, cust.customFaviconDataUrl);
@@ -178,8 +183,11 @@ function restoreTab(tabId: number): Promise<void> {
 // scriptable tabs rather than trusting tab-keyed records, since a tab that
 // got its emoji from a url:/site: record has no numeric record of its own.
 // Live tabs where our link was found are reloaded; all persisted (url:/site:)
-// memory is cleared so nothing re-applies later.
-async function restoreAllTabs(): Promise<number> {
+// memory is cleared first — chrome.tabs.reload() resolves on navigation
+// START, not completion, so an earlier-finishing tab's reapply() must never
+// see stale records still present while a slower tab's reload is in flight.
+export async function restoreAllTabs(): Promise<number> {
+    await clearAllCustomizations();
     const tabs = await chrome.tabs.query({});
     let restored = 0;
     await Promise.all(
@@ -201,7 +209,6 @@ async function restoreAllTabs(): Promise<number> {
             }
         })
     );
-    await clearAllCustomizations();
     return restored;
 }
 
@@ -237,6 +244,13 @@ export async function forgetCustomization(
                 return;
             }
             const tabId = tab.id;
+            // Decide/clear the tab's own record BEFORE reloading — reload()
+            // resolves on navigation start, not completion, so a fast
+            // reapply() must never race a still-present record (C2).
+            const tabCust = await getCustomization(tabId);
+            if (tabCust && tabCust.scope === forgottenTier) {
+                await clearCustomization(tabId);
+            }
             try {
                 const [res] = await chrome.scripting.executeScript({
                     target: { tabId },
@@ -248,10 +262,6 @@ export async function forgetCustomization(
                 }
             } catch {
                 /* unscriptable tab (CSP, discarded) — skip */
-            }
-            const tabCust = await getCustomization(tabId);
-            if (tabCust && tabCust.scope === forgottenTier) {
-                await clearCustomization(tabId);
             }
         })
     );

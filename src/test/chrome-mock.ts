@@ -11,6 +11,9 @@ export interface ChromeMock {
     tabs: MockTab[];
     // tabId of every chrome.tabs.reload() call, in order.
     reloadedTabIds: number[];
+    // Storage keys present at the moment each chrome.tabs.reload() call was
+    // made, in order — lets a test assert clear-before-reload ordering.
+    reloadSnapshots: string[][];
     // Per-tabId scripting.executeScript outcome: `true`/`false` becomes the
     // injected function's return value (was/wasn't our favicon link found);
     // `"throw"` simulates an unscriptable tab (CSP, discarded).
@@ -21,6 +24,7 @@ export function installChromeMock(): ChromeMock {
     const data: Record<string, unknown> = {};
     const tabs: MockTab[] = [];
     const reloadedTabIds: number[] = [];
+    const reloadSnapshots: string[][] = [];
     const executeScriptBehavior: Record<number, boolean | "throw"> = {};
 
     const local = {
@@ -92,6 +96,7 @@ export function installChromeMock(): ChromeMock {
             // Supports reload(id), reload(id, cb), and reload(id, props, cb).
             reload: (tabId: number, arg2?: unknown, arg3?: unknown) => {
                 reloadedTabIds.push(tabId);
+                reloadSnapshots.push(Object.keys(data));
                 const cb =
                     typeof arg2 === "function"
                         ? (arg2 as () => void)
@@ -126,5 +131,11 @@ export function installChromeMock(): ChromeMock {
             },
         },
     };
-    return { storage: data, tabs, reloadedTabIds, executeScriptBehavior };
+    return {
+        storage: data,
+        tabs,
+        reloadedTabIds,
+        reloadSnapshots,
+        executeScriptBehavior,
+    };
 }

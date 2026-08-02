@@ -24,10 +24,11 @@ let lookupCustomization: (
 let forgetCustomization: (
     target: Extract<ExtensionMessage, { type: "forget" }>
 ) => Promise<void>;
+let restoreAllTabs: () => Promise<number>;
 
 beforeAll(async () => {
     installChromeMock();
-    ({ lookupCustomization, forgetCustomization } =
+    ({ lookupCustomization, forgetCustomization, restoreAllTabs } =
         await import("../background"));
 });
 
@@ -195,5 +196,32 @@ describe("forgetCustomization", () => {
         await forgetCustomization({ type: "forget", url: "https://a.com/x" });
 
         expect(await getUrlCustomization("https://a.com/x")).toBeUndefined();
+    });
+});
+
+describe("restoreAllTabs", () => {
+    // C2: chrome.tabs.reload() resolves on navigation START, not completion.
+    // A slow tab holding Promise.all open must not let an earlier-finishing
+    // tab's onUpdated->reapply see still-present url:/site:/numeric records.
+    it("clears all customization storage before any tab is reloaded", async () => {
+        await setCustomization(1, { ...TAB_CUST, url: "https://a.com/x" });
+        await setUrlCustomization("https://a.com/x", URL_CUST);
+        await setSiteCustomization("https://a.com/x", SITE_CUST);
+        mock.tabs.push({ id: 1, url: "https://a.com/x" });
+        mock.executeScriptBehavior[1] = true;
+
+        await restoreAllTabs();
+
+        expect(mock.reloadSnapshots.length).toBeGreaterThan(0);
+        for (const keysAtReload of mock.reloadSnapshots) {
+            expect(
+                keysAtReload.some(
+                    (k) =>
+                        k === "1" ||
+                        k.startsWith("url:") ||
+                        k.startsWith("site:")
+                )
+            ).toBe(false);
+        }
     });
 });

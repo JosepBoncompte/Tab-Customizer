@@ -98,4 +98,31 @@ describe("restoreTabProperties", () => {
         expect(links[0]).toBe(original);
         expect(links[0].href).toBe("https://example.com/real-favicon.ico");
     });
+
+    // C1: a page we never touched (no data-tabify link present) must come out
+    // of restoreTabProperties byte-for-byte unchanged — the sweeps call this
+    // on every open tab, including ones we never customized.
+    describe("on a page our link was never added to", () => {
+        it("does not mutate a page that already has its own icon link", () => {
+            const original = document.createElement("link");
+            original.rel = "icon";
+            original.href = "https://example.com/real-favicon.ico";
+            document.head.appendChild(original);
+            const before = document.head.innerHTML;
+
+            const result = restoreTabProperties("test-id");
+
+            expect(result).toBe(false);
+            expect(document.head.innerHTML).toBe(before);
+        });
+
+        it("does not add a cache-buster link to a page with no icon at all", () => {
+            const before = document.head.innerHTML;
+
+            const result = restoreTabProperties("test-id");
+
+            expect(result).toBe(false);
+            expect(document.head.innerHTML).toBe(before);
+        });
+    });
 });

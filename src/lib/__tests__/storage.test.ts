@@ -105,6 +105,27 @@ describe("getCustomization legacy normalization", () => {
         await setCustomization(123, TAB_CUST);
         expect(await getCustomization(123)).toEqual(TAB_CUST);
     });
+
+    // C3: the real shape shipped in 1.4.0 (pre-dates customTitle/url/scope
+    // entirely) — {name, icon, emoji, emojiText}. None of this branch's
+    // fields exist on it; normalization must default them to "" rather than
+    // undefined, or the popup sets React state to undefined and crashes.
+    it("defaults absent fields to empty strings for the real 1.4.0 shape", async () => {
+        const { storage } = mock;
+        storage["123"] = {
+            name: "Old title",
+            icon: "",
+            emoji: "data:image/png;base64,old",
+            emojiText: "🔥",
+        };
+        expect(await getCustomization(123)).toEqual({
+            emojiText: "🔥",
+            customTitle: "",
+            customFaviconDataUrl: "",
+            url: "",
+            scope: "tab",
+        });
+    });
 });
 
 describe("clearStaleTabRecords", () => {

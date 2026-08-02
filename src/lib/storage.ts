@@ -40,11 +40,18 @@ function urlKey(url: string): string | null {
     return normalized === null ? null : `${URL_KEY_PREFIX}${normalized}`;
 }
 
-// Legacy on-disk shape (pre-Scope) carried `perSite: boolean` instead of
-// `scope`; normalize at read time rather than running a migration pass.
-type StoredTabCustomization = Omit<TabCustomization, "scope"> & {
+// On-disk shapes older than this branch: pre-Scope records carried
+// `perSite: boolean` instead of `scope`; the real 1.4.0 shape predates all of
+// emojiText/customTitle/customFaviconDataUrl/url as named here (it wrote
+// {name, icon, emoji, emojiText}). Every field below may be genuinely absent,
+// hence all-optional — normalize at read time rather than migrating on disk.
+type StoredTabCustomization = {
     scope?: Scope;
     perSite?: boolean;
+    emojiText?: string;
+    customTitle?: string;
+    customFaviconDataUrl?: string;
+    url?: string;
 };
 
 function normalizeTabCustomization(
@@ -52,10 +59,10 @@ function normalizeTabCustomization(
 ): TabCustomization {
     const scope: Scope = stored.scope ?? (stored.perSite ? "site" : "tab");
     return {
-        emojiText: stored.emojiText,
-        customTitle: stored.customTitle,
-        customFaviconDataUrl: stored.customFaviconDataUrl,
-        url: stored.url,
+        emojiText: stored.emojiText ?? "",
+        customTitle: stored.customTitle ?? "",
+        customFaviconDataUrl: stored.customFaviconDataUrl ?? "",
+        url: stored.url ?? "",
         scope,
     };
 }
@@ -92,38 +99,6 @@ export function clearCustomization(tabId: number): Promise<void> {
         chrome.storage.local.remove([String(tabId)], () => {
             void chrome.runtime.lastError;
             resolve();
-        });
-    });
-}
-
-/**
- * All live tab customizations (excludes url:/site: entries). Used only by
- * restoreAll's tab enumeration; superseded by a rebuilt restore-all in a
- * follow-up task.
- */
-export function getAllTabCustomizations(): Promise<
-    Array<{ tabId: number; value: TabCustomization }>
-> {
-    return new Promise((resolve) => {
-        chrome.storage.local.get(null, (all) => {
-            if (chrome.runtime.lastError || !all) {
-                resolve([]);
-                return;
-            }
-            const result: Array<{ tabId: number; value: TabCustomization }> =
-                [];
-            for (const key of Object.keys(all)) {
-                const tabId = Number(key);
-                if (Number.isInteger(tabId)) {
-                    result.push({
-                        tabId,
-                        value: normalizeTabCustomization(
-                            all[key] as StoredTabCustomization
-                        ),
-                    });
-                }
-            }
-            resolve(result);
         });
     });
 }
