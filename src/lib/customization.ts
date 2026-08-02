@@ -28,3 +28,18 @@ export function sameCustomization(
 ): boolean {
     return a.emoji === b.emoji && a.title === b.title && a.scope === b.scope;
 }
+
+/** Analytics payload for `customization_applied` — presence only, never the raw emoji/title content. */
+export interface CustomizationAppliedProps {
+    hasEmoji: boolean;
+    hasTitle: boolean;
+    scope: Scope;
+}
+
+export function customizationAppliedProps(
+    emoji: string,
+    title: string,
+    scope: Scope
+): CustomizationAppliedProps {
+    return { hasEmoji: Boolean(emoji), hasTitle: Boolean(title), scope };
+}

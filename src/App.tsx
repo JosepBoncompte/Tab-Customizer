@@ -12,6 +12,7 @@ import { CustomizationList } from "./CustomizationList";
 import { EmojiPicker } from "./EmojiPicker";
 import { TabEmulator } from "./TabEmulator";
 import {
+    customizationAppliedProps,
     EMPTY_CUSTOMIZATION,
     isCustomized,
     sameCustomization,
@@ -207,10 +208,10 @@ export const App = () => {
         if (sameCustomization({ emoji, title, scope }, savedRef.current)) {
             return;
         }
+        // Spread into a fresh literal: `track`'s Record<string,...> parameter
+        // rejects a named interface directly (missing index signature).
         track("customization_applied", {
-            hasEmoji: Boolean(emoji),
-            hasTitle: Boolean(title),
-            scope,
+            ...customizationAppliedProps(emoji, title, scope),
         });
         const color = mode === "dark" ? "#ddd" : "#222";
         const faviconDataUrl = emoji ? emojiToFaviconDataUrl(emoji, color) : "";
