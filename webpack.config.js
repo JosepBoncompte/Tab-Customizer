@@ -44,7 +44,8 @@ module.exports = {
         }),
         new CopyPlugin({
             patterns: [
-                { from: "manifest.json", to: "../manifest.json" },
+                { from: "manifest.json", to: "manifest.json" },
+                { from: "public/icon.png", to: "icon.png" },
             ],
         }),
         ...getHtmlPlugins(["index"]),
@@ -53,7 +54,7 @@ module.exports = {
         extensions: [".tsx", ".ts", ".js"],
     },
     output: {
-        path: path.join(__dirname, "dist/src"),
+        path: path.join(__dirname, "dist"),
         filename: "[name].js",
     },
 };

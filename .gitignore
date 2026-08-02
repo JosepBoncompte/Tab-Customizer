@@ -23,4 +23,9 @@ yarn-error.log*
 
 dist
 /config.js
-/dist.zip
+*.zip
+
+# IDE
+.idea/
+
+CLAUDE.md

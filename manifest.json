@@ -4,7 +4,7 @@
     "name": "Tab Customizer",
     "description": "Change the icon and title of any tab!",
     "action": {
-        "default_popup": "dist/src/index.html",
+        "default_popup": "index.html",
         "default_title": "Tab Customizer"
     },
     "host_permissions": [
@@ -18,11 +18,11 @@
         "favicon"
     ],
     "background": {
-        "service_worker": "dist/src/background.js"
+        "service_worker": "background.js"
     },
     "icons": {
-        "16": "./public/icon.png",
-        "48": "./public/icon.png",
-        "128": "./public/icon.png"
+        "16": "icon.png",
+        "48": "icon.png",
+        "128": "icon.png"
     }
 }
