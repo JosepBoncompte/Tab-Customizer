@@ -230,9 +230,30 @@ taste, and post manually from the Chrome Web Store developer dashboard.**
 
 ---
 
+## Known open items (from the final whole-branch review)
+
+None block the release, but decide on the first two before you submit.
+
+- **Reset (✕) deletes a whole-site record set from a different page.** `restoreTab` clears the
+  tab, page, and site records for the tab's URL, so pressing ✕ on one page of a site-scoped
+  customization removes the record you created elsewhere. The other open tabs on that origin
+  keep their injected link and custom title until they reload, and because their record is gone,
+  ✕ in those popups becomes a no-op — only a manual reload or "Restore all tabs" clears them.
+  Fixing it means clearing only the tier the tab's own record is scoped to (the rule the manage
+  view's forget already uses), which changes documented Reset behaviour — hence left for you.
+- **A pre-1.5 (1.4.0) customization loses its title on upgrade.** Records from that era used
+  different field names; the emoji is recovered, the title reads back empty. It no longer crashes
+  the popup (that was a bug fixed in this branch), but the old title isn't migrated.
+- **`AMPLITUDE_API_KEY` must be set in the build environment** or `npm run package` produces a zip
+  with the analytics code stripped entirely. There is no warning — check it before uploading.
+- **`reapplyIfTitleHijacked` has a narrow version of the startup-sweep race** that was fixed for
+  the main re-apply path: a page rewriting its own title during session restore, before the stale
+  tab-record sweep completes, could re-apply from a previous session's record.
+
 ## Release checklist (owner-only — not performed by this automation)
 
 - [ ] Run the full manual verification matrix above and confirm every row passes.
+- [ ] Confirm `AMPLITUDE_API_KEY` was set for the build that produced the zip you upload.
 - [ ] Merge `fix/stuck-favicon-and-modernize` to `main` (PR + CI green, or fast-forward if solo).
 - [ ] Tag the release: `git tag v1.7.0` (and push the tag).
 - [ ] Upload `tab-customizer-v1.7.0.zip` to the Chrome Web Store (and Edge Add-ons if
