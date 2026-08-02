@@ -331,7 +331,7 @@ export const App = () => {
 
     return (
         <div className={`container ${mode}`}>
-            <h2>Customise your tab 🎨</h2>
+            <h2>Customize your tab 🎨</h2>
 
             <TabEmulator
                 emoji={emoji}
@@ -342,12 +342,14 @@ export const App = () => {
                 onTitleChange={handleWriteTitle}
                 onEmojiClick={handleToggleEmojiPicker}
                 onReset={handleReset}
+                onSubmit={submit}
             />
             <div className="tab-emulator-footer" />
 
             {!canCustomize && (
                 <p className="hint">
-                    This page can’t be customised by extensions.
+                    Chrome doesn’t allow extensions to modify this page (e.g.
+                    chrome:// pages and the Web Store).
                 </p>
             )}
 
@@ -380,17 +382,17 @@ export const App = () => {
                     disabled={!canCustomize}
                     title="Random emoji & title"
                 >
-                    🔀
-                </button>
-                <button
-                    type="button"
-                    className="restoreAllBtn"
-                    onClick={handleRestoreAll}
-                    title="Restore every tab's original icon & title (run this before uninstalling)"
-                >
-                    Restore all tabs
+                    🔀 Surprise me
                 </button>
             </div>
+            <button
+                type="button"
+                className="restoreAllBtn"
+                onClick={handleRestoreAll}
+                title="Restore every tab's original icon & title (run this before uninstalling)"
+            >
+                Restore all tabs
+            </button>
 
             <CustomizationList onForget={handleForget} />
 

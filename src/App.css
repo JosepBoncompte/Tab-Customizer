@@ -10,6 +10,7 @@
     --btn-bg-hover: #ebebeb;
     --btn-fg: #444444;
     --btn-border: #cccccc;
+    --focus-ring: #2563eb;
 
     --radius: 8px;
     --gap: 10px;
@@ -27,10 +28,19 @@
     --btn-bg-hover: #353535;
     --btn-fg: #dddddd;
     --btn-border: #444444;
+    --focus-ring: #60a5fa;
 }
 
 * {
     box-sizing: border-box;
+}
+
+/* Outline curves to each element's own border-radius (standard in current
+   browsers), so buttons and inputs don't need per-element radius overrides. */
+input:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
 }
 
 .container {
@@ -199,9 +209,10 @@ input:disabled {
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 4px 10px;
+    gap: 6px;
     width: 100%;
     font-size: 12px;
+    font-family: inherit;
     color: var(--tabify-fg);
 }
 
@@ -209,11 +220,21 @@ input:disabled {
     color: var(--tabify-muted);
 }
 
+/* Same radius/border/font tokens as randomTabBtn/restoreAllBtn, so the scope
+   chips read as part of the same button system. */
 .scopeOption {
     display: flex;
     align-items: center;
     gap: 4px;
+    padding: 4px 8px;
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    background-color: var(--btn-bg);
+    font-family: inherit;
     cursor: pointer;
+}
+.scopeOption:hover {
+    background-color: var(--btn-bg-hover);
 }
 .scopeOption:has(input:disabled) {
     cursor: not-allowed;
@@ -224,32 +245,48 @@ input:disabled {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    width: 100%;
 }
 
-.randomTabBtn {
-    padding: 4px 8px;
-    border: none;
-    border-radius: 4px;
+.randomTabBtn,
+.restoreAllBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--btn-fg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
     cursor: pointer;
-    background-color: transparent;
-    font-size: 28px;
+    background-color: var(--btn-bg);
+    font-family: inherit;
+}
+.randomTabBtn:hover,
+.restoreAllBtn:hover {
+    background-color: var(--btn-bg-hover);
+}
+
+/* Primary action: the fun, main-row button. */
+.randomTabBtn {
+    padding: 6px 14px;
+    font-size: 14px;
+    font-weight: 600;
 }
 .randomTabBtn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
 
+/* Subordinate: same button system, but quieter — smaller, borderless until
+   hovered — since restoring every tab is the destructive-ish global action. */
 .restoreAllBtn {
-    padding: 6px 12px;
-    color: var(--btn-fg);
-    border: 1px solid var(--btn-border);
-    border-radius: 6px;
-    cursor: pointer;
-    background-color: var(--btn-bg);
-    font-size: 13px;
+    padding: 4px 10px;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--tabify-muted);
+    font-size: 12px;
 }
 .restoreAllBtn:hover {
+    border-color: var(--btn-border);
     background-color: var(--btn-bg-hover);
 }
 
@@ -328,24 +365,4 @@ input:disabled {
 }
 .manageForgetBtn:hover {
     background-color: var(--btn-bg-hover);
-}
-
-/* tooltip */
-.tooltiptext {
-    visibility: hidden;
-    width: 38px;
-    font-size: 12px;
-    background-color: #666;
-    color: #ddd;
-    text-align: center;
-    border-radius: 6px;
-    padding: 3px 5px;
-    position: absolute;
-    z-index: 1000;
-    top: -20px;
-    left: 50%;
-    margin-left: -19px;
-}
-.cross:hover .tooltiptext {
-    visibility: visible;
 }

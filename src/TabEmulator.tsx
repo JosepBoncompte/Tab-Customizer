@@ -1,4 +1,10 @@
-import { ChangeEvent, MouseEvent, useEffect, useState } from "react";
+import {
+    ChangeEvent,
+    KeyboardEvent,
+    MouseEvent,
+    useEffect,
+    useState,
+} from "react";
 import { realFaviconUrl } from "./lib/faviconPreview";
 
 type Props = {
@@ -10,6 +16,8 @@ type Props = {
     onTitleChange: (event: ChangeEvent<HTMLInputElement>) => void;
     onEmojiClick: (event: MouseEvent<HTMLInputElement>) => void;
     onReset: () => void;
+    /** Enter in either field flushes the debounced save immediately. */
+    onSubmit: () => void;
 };
 
 // A small preview that mimics a browser tab: the emoji (or, until one is
@@ -24,6 +32,7 @@ export const TabEmulator = ({
     onTitleChange,
     onEmojiClick,
     onReset,
+    onSubmit,
 }: Props) => {
     const [faviconFailed, setFaviconFailed] = useState(false);
     // A new page gets a fresh attempt at showing its favicon.
@@ -31,6 +40,10 @@ export const TabEmulator = ({
 
     const faviconUrl = emoji ? "" : realFaviconUrl(pageUrl);
     const showFavicon = Boolean(faviconUrl) && !faviconFailed;
+
+    const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === "Enter") onSubmit();
+    };
 
     return (
         <div className="row-of-tab-emulators">
@@ -54,6 +67,7 @@ export const TabEmulator = ({
                         disabled={disabled}
                         onChange={onEmojiChange}
                         onClick={onEmojiClick}
+                        onKeyDown={handleKeyDown}
                     />
                 </div>
                 <input
@@ -63,6 +77,7 @@ export const TabEmulator = ({
                     value={title}
                     disabled={disabled}
                     onChange={onTitleChange}
+                    onKeyDown={handleKeyDown}
                 />
                 <button
                     type="button"
@@ -71,7 +86,7 @@ export const TabEmulator = ({
                     title="Reset this tab"
                     aria-label="Reset this tab"
                 >
-                    ✕<span className="tooltiptext">reset</span>
+                    ✕
                 </button>
             </div>
             <div className="tab-emulator tab-emulator-aux right" />
