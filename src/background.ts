@@ -13,7 +13,6 @@ import {
     clearSiteCustomization,
     clearStaleTabRecords,
     clearUrlCustomization,
-    getAllTabCustomizations,
     getCustomization,
     getSiteCustomization,
     getUrlCustomization,
@@ -157,27 +156,35 @@ function restoreTab(tabId: number): Promise<void> {
     });
 }
 
-// Restore every customized tab (the pre-uninstall safety net). Live tabs are
-// restored + reloaded; records for closed tabs are dropped. All persisted
-// (url:/site:) memory is cleared so nothing re-applies later.
+// Restore every customized tab (the pre-uninstall safety net). Sweeps ALL
+// scriptable tabs rather than trusting tab-keyed records, since a tab that
+// got its emoji from a url:/site: record has no numeric record of its own.
+// Live tabs where our link was found are reloaded; all persisted (url:/site:)
+// memory is cleared so nothing re-applies later.
 async function restoreAllTabs(): Promise<number> {
-    const records = await getAllTabCustomizations();
+    const tabs = await chrome.tabs.query({});
+    let restored = 0;
     await Promise.all(
-        records.map(
-            ({ tabId }) =>
-                new Promise<void>((done) => {
-                    chrome.tabs.get(tabId, (tab) => {
-                        if (chrome.runtime.lastError || !tab) {
-                            void clearCustomization(tabId).then(done);
-                            return;
-                        }
-                        void restoreTab(tabId).then(done);
-                    });
-                })
-        )
+        tabs.map(async (tab) => {
+            if (tab.id == null || !tab.url || !/^https?:\/\//.test(tab.url))
+                return;
+            try {
+                const [res] = await chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    func: restoreTabProperties,
+                    args: [TABIFY_FAVICON_ID],
+                });
+                if (res?.result) {
+                    restored += 1;
+                    await chrome.tabs.reload(tab.id);
+                }
+            } catch {
+                /* unscriptable tab (CSP, discarded) — skip */
+            }
+        })
     );
     await clearAllCustomizations();
-    return records.length;
+    return restored;
 }
 
 function sameOrigin(a: string, b: string): boolean {

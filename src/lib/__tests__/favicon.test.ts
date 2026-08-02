@@ -63,6 +63,15 @@ describe("restoreTabProperties", () => {
         expect(document.getElementById("test-id")).toBeNull();
     });
 
+    it("returns true when it removed our link", () => {
+        setTabProperties("Title", "data:x", "test-id");
+        expect(restoreTabProperties("test-id")).toBe(true);
+    });
+
+    it("returns false when the link wasn't there", () => {
+        expect(restoreTabProperties("test-id")).toBe(false);
+    });
+
     it("appends a /favicon.ico cache-buster when no icon links remain", () => {
         setTabProperties("Title", "data:x", "test-id");
 

@@ -47,13 +47,15 @@ export function setTabProperties(
  * Remove our injected link so the page's own favicon wins on the next load.
  * For pages with NO favicon of their own, advertise /favicon.ico with a
  * cache-buster as a best effort to nudge Chrome to re-fetch the canonical icon.
+ * Returns whether our link was found (and removed), so a caller can tell
+ * customized tabs apart from untouched ones.
  */
-export function restoreTabProperties(faviconId: string): void {
+export function restoreTabProperties(faviconId: string): boolean {
     const ours = document.getElementById(faviconId);
     if (ours) ours.remove();
 
     const head = document.head || document.getElementsByTagName("head")[0];
-    if (!head) return;
+    if (!head) return Boolean(ours);
 
     const iconLinks = Array.prototype.slice
         .call(head.getElementsByTagName("link"))
@@ -68,4 +70,6 @@ export function restoreTabProperties(faviconId: string): void {
         fresh.href = "/favicon.ico?__tabify_cb=" + Date.now();
         head.appendChild(fresh);
     }
+
+    return Boolean(ours);
 }
