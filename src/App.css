@@ -231,6 +231,83 @@ input:disabled {
     background-color: var(--btn-bg-hover);
 }
 
+.manageList {
+    width: 100%;
+    font-size: 13px;
+    color: var(--tabify-fg);
+}
+
+.manageList summary {
+    cursor: pointer;
+    color: var(--tabify-muted);
+    user-select: none;
+}
+
+.manageRows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.manageRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--btn-border);
+    border-radius: 6px;
+    background-color: var(--btn-bg);
+}
+
+.manageEmoji {
+    font-size: 18px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.manageInfo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.manageTitle {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.manageMeta {
+    font-size: 11px;
+    color: var(--tabify-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.manageForgetBtn {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    background-color: transparent;
+    color: var(--btn-fg);
+    font-size: 13px;
+}
+.manageForgetBtn:hover {
+    background-color: var(--btn-bg-hover);
+}
+
 /* tooltip */
 .tooltiptext {
     visibility: hidden;

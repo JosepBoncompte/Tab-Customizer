@@ -38,4 +38,5 @@ export type ExtensionMessage =
           faviconDataUrl: string;
       }
     | { type: "restoreTab"; tabId: number }
-    | { type: "restoreAll" };
+    | { type: "restoreAll" }
+    | { type: "forget"; url?: string; origin?: string };

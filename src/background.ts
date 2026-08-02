@@ -7,6 +7,7 @@ import {
     SavedCustomization,
     TABIFY_FAVICON_ID,
 } from "./lib/types";
+import { hasSavedContent, tabMatchesForgetTarget } from "./lib/manage";
 import {
     clearAllCustomizations,
     clearCustomization,
@@ -43,6 +44,9 @@ chrome.runtime.onMessage.addListener(
                     sendResponse({ restored: count })
                 );
                 return true;
+            case "forget":
+                void forgetCustomization(message).then(() => sendResponse());
+                return true;
             default:
                 sendResponse();
                 return false;
@@ -60,7 +64,8 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         void reapply(tabId, tab.url);
         return;
     }
-    if (changeInfo.title) void reapplyIfTitleHijacked(tabId, tab.url, changeInfo.title);
+    if (changeInfo.title)
+        void reapplyIfTitleHijacked(tabId, tab.url, changeInfo.title);
 });
 
 async function reapplyIfTitleHijacked(
@@ -93,10 +98,6 @@ chrome.runtime.onInstalled.addListener(() => {
     }
 });
 
-function hasContent(cust: SavedCustomization): boolean {
-    return Boolean(cust.customTitle || cust.customFaviconDataUrl);
-}
-
 // Lookup precedence: tab record (if same-origin with the current url) -> url
 // record -> site record. A content-empty record at any tier falls through to
 // the next one instead of shadowing it.
@@ -105,17 +106,17 @@ export async function lookupCustomization(
     url: string
 ): Promise<SavedCustomization | undefined> {
     const tabCust = await getCustomization(tabId);
-    if (tabCust && sameOrigin(tabCust.url, url) && hasContent(tabCust)) {
+    if (tabCust && sameOrigin(tabCust.url, url) && hasSavedContent(tabCust)) {
         return tabCust;
     }
     const urlCust = await getUrlCustomization(url);
-    if (urlCust && hasContent(urlCust)) return urlCust;
+    if (urlCust && hasSavedContent(urlCust)) return urlCust;
     return getSiteCustomization(url);
 }
 
 async function reapply(tabId: number, url: string): Promise<void> {
     const cust = await lookupCustomization(tabId, url);
-    if (cust && hasContent(cust)) {
+    if (cust && hasSavedContent(cust)) {
         applyToTab(tabId, cust.customTitle, cust.customFaviconDataUrl);
     }
 }
@@ -201,6 +202,47 @@ async function restoreAllTabs(): Promise<number> {
     );
     await clearAllCustomizations();
     return restored;
+}
+
+// Drop a single url:/site: record from the manage view and restore+reload any
+// open tabs it currently applies to. Also clears each matched tab's own
+// tab-keyed record — otherwise reapply() would re-fetch it (tab tier wins
+// lookup precedence) the instant the reload completes, undoing the forget.
+async function forgetCustomization(
+    target: Extract<ExtensionMessage, { type: "forget" }>
+): Promise<void> {
+    if (target.url) {
+        await clearUrlCustomization(target.url);
+    } else if (target.origin) {
+        await clearSiteCustomization(target.origin);
+    }
+    const tabs = await chrome.tabs.query({});
+    await Promise.all(
+        tabs.map(async (tab) => {
+            if (
+                tab.id == null ||
+                !tab.url ||
+                !/^https?:\/\//.test(tab.url) ||
+                !tabMatchesForgetTarget(tab.url, target)
+            ) {
+                return;
+            }
+            const tabId = tab.id;
+            try {
+                const [res] = await chrome.scripting.executeScript({
+                    target: { tabId },
+                    func: restoreTabProperties,
+                    args: [TABIFY_FAVICON_ID],
+                });
+                if (res?.result) {
+                    await chrome.tabs.reload(tabId);
+                }
+            } catch {
+                /* unscriptable tab (CSP, discarded) — skip */
+            }
+            await clearCustomization(tabId);
+        })
+    );
 }
 
 function sameOrigin(a: string, b: string): boolean {

@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { CustomizationList } from "./CustomizationList";
 import { EmojiPicker } from "./EmojiPicker";
 import { TabEmulator } from "./TabEmulator";
 import amplitude from "./amplitude";
@@ -17,6 +18,7 @@ import {
     sameCustomization,
 } from "./lib/customization";
 import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
+import { ForgetTarget, tabMatchesForgetTarget } from "./lib/manage";
 import {
     clearCustomization,
     clearSiteCustomization,
@@ -76,8 +78,12 @@ function isScriptable(url: string | undefined): boolean {
     );
 }
 
-function sendMessage(message: ExtensionMessage) {
-    chrome.runtime.sendMessage(message);
+function sendMessage(message: ExtensionMessage, onResponse?: () => void) {
+    if (onResponse) {
+        chrome.runtime.sendMessage(message, onResponse);
+    } else {
+        chrome.runtime.sendMessage(message);
+    }
 }
 
 export const App = () => {
@@ -114,6 +120,59 @@ export const App = () => {
         return () => media.removeEventListener("change", onChange);
     }, []);
 
+    // Precedence: tab record (its own saved scope) -> url record ("this
+    // page") -> site record ("this whole site"). If both a url and a site
+    // record exist for this page, the url record wins — it's the more
+    // specific match. Falls back to the blank/tab-scope state when nothing
+    // is stored. Reusable so a "forget" that affects this exact tab can
+    // re-derive what (if anything) still applies, instead of guessing.
+    const loadTabState = useCallback(async (id: number, url: string) => {
+        const existing = await getCustomization(id);
+        if (existing && (existing.customTitle || existing.emojiText)) {
+            setTitle(existing.customTitle);
+            setEmoji(existing.emojiText);
+            setScope(existing.scope);
+            savedRef.current = {
+                emoji: existing.emojiText,
+                title: existing.customTitle,
+                scope: existing.scope,
+            };
+            appliedRef.current = true;
+            return;
+        }
+        const urlCust = url ? await getUrlCustomization(url) : undefined;
+        if (urlCust) {
+            setTitle(urlCust.customTitle);
+            setEmoji(urlCust.emojiText);
+            setScope("url");
+            savedRef.current = {
+                emoji: urlCust.emojiText,
+                title: urlCust.customTitle,
+                scope: "url",
+            };
+            appliedRef.current = true;
+            return;
+        }
+        const site = url ? await getSiteCustomization(url) : undefined;
+        if (site) {
+            setTitle(site.customTitle);
+            setEmoji(site.emojiText);
+            setScope("site");
+            savedRef.current = {
+                emoji: site.emojiText,
+                title: site.customTitle,
+                scope: "site",
+            };
+            appliedRef.current = true;
+            return;
+        }
+        setTitle("");
+        setEmoji("");
+        setScope("tab");
+        savedRef.current = EMPTY_CUSTOMIZATION;
+        appliedRef.current = false;
+    }, []);
+
     // Load the active tab and any existing customization for it / its site.
     useEffect(() => {
         chrome.tabs.query(
@@ -130,52 +189,11 @@ export const App = () => {
                 setCanCustomize(isScriptable(tab.url));
                 amplitude.track("Opened", { url: tab.url });
 
-                // Precedence: tab record (its own saved scope) -> url record
-                // ("this page") -> site record ("this whole site"). If both a
-                // url and a site record exist for this page, the url record
-                // wins — it's the more specific match.
-                const existing = await getCustomization(id);
-                if (existing && (existing.customTitle || existing.emojiText)) {
-                    setTitle(existing.customTitle);
-                    setEmoji(existing.emojiText);
-                    setScope(existing.scope);
-                    savedRef.current = {
-                        emoji: existing.emojiText,
-                        title: existing.customTitle,
-                        scope: existing.scope,
-                    };
-                    appliedRef.current = true;
-                } else if (tab.url) {
-                    const urlCust = await getUrlCustomization(tab.url);
-                    if (urlCust) {
-                        setTitle(urlCust.customTitle);
-                        setEmoji(urlCust.emojiText);
-                        setScope("url");
-                        savedRef.current = {
-                            emoji: urlCust.emojiText,
-                            title: urlCust.customTitle,
-                            scope: "url",
-                        };
-                        appliedRef.current = true;
-                    } else {
-                        const site = await getSiteCustomization(tab.url);
-                        if (site) {
-                            setTitle(site.customTitle);
-                            setEmoji(site.emojiText);
-                            setScope("site");
-                            savedRef.current = {
-                                emoji: site.emojiText,
-                                title: site.customTitle,
-                                scope: "site",
-                            };
-                            appliedRef.current = true;
-                        }
-                    }
-                }
+                await loadTabState(id, tab.url ?? "");
                 setInitialized(true);
             }
         );
-    }, []);
+    }, [loadTabState]);
 
     const submit = useCallback(() => {
         if (tabId == null || !canCustomize) return;
@@ -285,6 +303,22 @@ export const App = () => {
         sendMessage({ type: "restoreAll" });
     };
 
+    // A forgotten record may be the one currently shown in the popup (the
+    // user is looking at the exact page/site they just removed from the
+    // list) — re-derive the tab's state once the background finishes, rather
+    // than guessing blank, since a coexisting lower-precedence tier (e.g. a
+    // site record surviving a forgotten page record) may still apply.
+    const handleForget = (target: ForgetTarget) => {
+        amplitude.track("manage_forget_clicked");
+        const affectsCurrentTab =
+            Boolean(tabUrl) && tabMatchesForgetTarget(tabUrl, target);
+        sendMessage({ type: "forget", ...target }, () => {
+            if (affectsCurrentTab && tabId != null) {
+                void loadTabState(tabId, tabUrl);
+            }
+        });
+    };
+
     const handleRandom = () => {
         amplitude.track("RandomTab", { status: "clicked" });
         setTitle(
@@ -356,6 +390,8 @@ export const App = () => {
                     Restore all tabs
                 </button>
             </div>
+
+            <CustomizationList onForget={handleForget} />
 
             {showEmojiPicker && canCustomize && (
                 <EmojiPicker onSelectedEmoji={handleChooseEmoji} />
