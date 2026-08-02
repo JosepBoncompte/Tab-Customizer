@@ -128,6 +128,7 @@
     line-height: 40px;
     font-size: 32px;
     font-weight: bold;
+    text-align: center;
     color: var(--tab-fg);
 }
 
