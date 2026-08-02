@@ -11,6 +11,11 @@ import {
 import { EmojiPicker } from "./EmojiPicker";
 import { TabEmulator } from "./TabEmulator";
 import amplitude from "./amplitude";
+import {
+    EMPTY_CUSTOMIZATION,
+    isCustomized,
+    sameCustomization,
+} from "./lib/customization";
 import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
 import {
     clearCustomization,
@@ -85,11 +90,13 @@ export const App = () => {
     const [tabUrl, setTabUrl] = useState("");
     const [canCustomize, setCanCustomize] = useState(true);
     const [initialized, setInitialized] = useState(false);
-    // The scope last known to match what's actually persisted for this
-    // tab/url — compared against `scope` in submit so a debounced write with
-    // no real scope switch (e.g. just opening the popup) doesn't clear a
-    // coexisting tier. Updated after every submit, not just on load.
-    const loadedScopeRef = useRef<Scope>("tab");
+    // What's actually persisted for this tab/url right now — the loaded
+    // values, or the empty state when nothing exists. Compared against the
+    // live {emoji,title,scope} to (a) skip no-op submits (b) detect a real
+    // scope switch, so a debounced write from merely opening the popup
+    // doesn't clear a coexisting tier. Updated after every submit/reset, not
+    // just on load.
+    const savedRef = useRef(EMPTY_CUSTOMIZATION);
 
     // Follow the system color scheme.
     useEffect(() => {
@@ -126,21 +133,33 @@ export const App = () => {
                     setTitle(existing.customTitle);
                     setEmoji(existing.emojiText);
                     setScope(existing.scope);
-                    loadedScopeRef.current = existing.scope;
+                    savedRef.current = {
+                        emoji: existing.emojiText,
+                        title: existing.customTitle,
+                        scope: existing.scope,
+                    };
                 } else if (tab.url) {
                     const urlCust = await getUrlCustomization(tab.url);
                     if (urlCust) {
                         setTitle(urlCust.customTitle);
                         setEmoji(urlCust.emojiText);
                         setScope("url");
-                        loadedScopeRef.current = "url";
+                        savedRef.current = {
+                            emoji: urlCust.emojiText,
+                            title: urlCust.customTitle,
+                            scope: "url",
+                        };
                     } else {
                         const site = await getSiteCustomization(tab.url);
                         if (site) {
                             setTitle(site.customTitle);
                             setEmoji(site.emojiText);
                             setScope("site");
-                            loadedScopeRef.current = "site";
+                            savedRef.current = {
+                                emoji: site.emojiText,
+                                title: site.customTitle,
+                                scope: "site",
+                            };
                         }
                     }
                 }
@@ -151,6 +170,11 @@ export const App = () => {
 
     const submit = useCallback(() => {
         if (tabId == null || !canCustomize) return;
+        // Nothing actually changed since the last save (e.g. the popup was
+        // just opened) — skip the storage write and script injection.
+        if (sameCustomization({ emoji, title, scope }, savedRef.current)) {
+            return;
+        }
         const color = mode === "dark" ? "#ddd" : "#222";
         const faviconDataUrl = emoji ? emojiToFaviconDataUrl(emoji, color) : "";
 
@@ -177,7 +201,7 @@ export const App = () => {
                 // text within the same scope) must not wipe out a coexisting
                 // record in a different tier (e.g. a site-wide memory set
                 // from a different page of the same site).
-                const scopeChanged = scope !== loadedScopeRef.current;
+                const scopeChanged = scope !== savedRef.current.scope;
                 if (scope === "url") {
                     void setUrlCustomization(tabUrl, saved);
                     if (scopeChanged) void clearSiteCustomization(tabUrl);
@@ -190,7 +214,7 @@ export const App = () => {
                 }
             }
         }
-        loadedScopeRef.current = scope;
+        savedRef.current = { emoji, title, scope };
 
         sendMessage({ type: "apply", tabId, title, faviconDataUrl });
     }, [tabId, canCustomize, mode, emoji, title, tabUrl, scope]);
@@ -224,11 +248,17 @@ export const App = () => {
 
     const handleReset = () => {
         amplitude.track("Reset", { status: "clicked" });
+        // Only reload the page if there's actually something to restore —
+        // either persisted, or typed but not yet saved.
+        const wasCustomized =
+            isCustomized(savedRef.current) || Boolean(emoji || title);
         setTitle("");
         setEmoji("");
         setScope("tab");
-        loadedScopeRef.current = "tab";
-        if (tabId != null) sendMessage({ type: "restoreTab", tabId });
+        savedRef.current = EMPTY_CUSTOMIZATION;
+        if (tabId != null && wasCustomized) {
+            sendMessage({ type: "restoreTab", tabId });
+        }
     };
 
     const handleRestoreAll = () => {
@@ -236,7 +266,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
-        loadedScopeRef.current = "tab";
+        savedRef.current = EMPTY_CUSTOMIZATION;
         sendMessage({ type: "restoreAll" });
     };
 
