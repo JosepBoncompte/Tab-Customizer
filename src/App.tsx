@@ -97,6 +97,12 @@ export const App = () => {
     // doesn't clear a coexisting tier. Updated after every submit/reset, not
     // just on load.
     const savedRef = useRef(EMPTY_CUSTOMIZATION);
+    // True once this tab's page has actually been customized (loaded at open,
+    // or applied by a real submit) and not yet undone by an actual restore.
+    // Needed because clearing storage/inputs alone doesn't undo a page
+    // mutation like a stuck document.title — setTabProperties treats an
+    // empty title as "leave it alone", not "restore it"; only reload does.
+    const appliedRef = useRef(false);
 
     // Follow the system color scheme.
     useEffect(() => {
@@ -138,6 +144,7 @@ export const App = () => {
                         title: existing.customTitle,
                         scope: existing.scope,
                     };
+                    appliedRef.current = true;
                 } else if (tab.url) {
                     const urlCust = await getUrlCustomization(tab.url);
                     if (urlCust) {
@@ -149,6 +156,7 @@ export const App = () => {
                             title: urlCust.customTitle,
                             scope: "url",
                         };
+                        appliedRef.current = true;
                     } else {
                         const site = await getSiteCustomization(tab.url);
                         if (site) {
@@ -160,6 +168,7 @@ export const App = () => {
                                 title: site.customTitle,
                                 scope: "site",
                             };
+                            appliedRef.current = true;
                         }
                     }
                 }
@@ -194,6 +203,7 @@ export const App = () => {
                 customFaviconDataUrl: faviconDataUrl,
             };
             void setCustomization(tabId, { ...saved, url: tabUrl, scope });
+            appliedRef.current = true;
             if (tabUrl) {
                 // Only clear the *other* tiers when the user actually
                 // switched scope this session — a debounced re-submit with
@@ -248,14 +258,18 @@ export const App = () => {
 
     const handleReset = () => {
         amplitude.track("Reset", { status: "clicked" });
-        // Only reload the page if there's actually something to restore —
-        // either persisted, or typed but not yet saved.
+        // Only reload if there's actually something to restore — persisted,
+        // typed but not yet saved, or previously applied to the live page
+        // (which clearing storage/inputs alone can't undo, e.g. a stuck title).
         const wasCustomized =
-            isCustomized(savedRef.current) || Boolean(emoji || title);
+            isCustomized(savedRef.current) ||
+            Boolean(emoji || title) ||
+            appliedRef.current;
         setTitle("");
         setEmoji("");
         setScope("tab");
         savedRef.current = EMPTY_CUSTOMIZATION;
+        appliedRef.current = false;
         if (tabId != null && wasCustomized) {
             sendMessage({ type: "restoreTab", tabId });
         }
@@ -267,6 +281,7 @@ export const App = () => {
         setEmoji("");
         setScope("tab");
         savedRef.current = EMPTY_CUSTOMIZATION;
+        appliedRef.current = false;
         sendMessage({ type: "restoreAll" });
     };
 

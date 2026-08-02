@@ -4,16 +4,18 @@
 import { Scope } from "./types";
 
 export interface PopupCustomization {
-    emoji: string;
-    title: string;
-    scope: Scope;
+    readonly emoji: string;
+    readonly title: string;
+    readonly scope: Scope;
 }
 
-export const EMPTY_CUSTOMIZATION: PopupCustomization = {
+// Frozen: this is a shared module constant used as both a ref initializer and
+// a post-reset value, never a template to mutate in place.
+export const EMPTY_CUSTOMIZATION: PopupCustomization = Object.freeze({
     emoji: "",
     title: "",
     scope: "tab",
-};
+});
 
 /** Scope alone isn't a customization — only emoji/title content counts. */
 export function isCustomized(value: PopupCustomization): boolean {
