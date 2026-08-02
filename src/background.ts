@@ -51,12 +51,29 @@ chrome.runtime.onMessage.addListener(
     }
 );
 
-// Re-apply a customization once a load completes: tab record (same-origin)
-// wins, then the page's own url record, then its site record.
+// Re-apply a customization on page load, SPA navigation, or detected title hijack.
+// On load/SPA nav: tab record (same-origin) wins, then the page's own url record,
+// then its site record. On title-only change: re-apply if the page rewrote our
+// custom title (loop-safe: our own write sets changeInfo.title === customTitle).
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-    if (changeInfo.status !== "complete" || !tab.url) return;
-    void reapply(tabId, tab.url);
+    if (!tab.url) return;
+    if (changeInfo.status === "complete" || changeInfo.url) {
+        void reapply(tabId, tab.url);
+        return;
+    }
+    if (changeInfo.title) void reapplyIfTitleHijacked(tabId, tab.url, changeInfo.title);
 });
+
+async function reapplyIfTitleHijacked(
+    tabId: number,
+    url: string,
+    newTitle: string
+): Promise<void> {
+    const cust = await lookupCustomization(tabId, url);
+    if (cust?.customTitle && newTitle !== cust.customTitle) {
+        applyToTab(tabId, cust.customTitle, cust.customFaviconDataUrl);
+    }
+}
 
 // On tab close, drop its (tab-keyed) customization. url:/site: memories persist.
 chrome.tabs.onRemoved.addListener((tabId) => {
