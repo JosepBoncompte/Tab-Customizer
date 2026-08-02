@@ -17,11 +17,12 @@ It lets you personalize tab titles and changing icons for emojis, and letters.
 ## Features
 - ✅ Works on Chrome
 - ✅ Works on Edge
-- ✅ Persist after refreshing 🔄 or navigating to a new website 
+- ✅ Choose how long it sticks 🔒 — just this tab, this page, or your whole site (page & site survive closing and reopening the browser)
 - ✅ allow to add emojis or letters as Icons ❤️🔥
 - ✅ fast access to native emojis
-- ✅ can reset 🎚️
+- ✅ can reset 🎚️ a single tab, or hit **Restore all tabs** to revert everything at once
 - ✅ random emoji and title by default
+- ✅ never touches the page's own favicon, so it never gets stuck 🔧
 
 
 ### Chrome
