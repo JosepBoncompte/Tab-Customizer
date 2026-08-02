@@ -78,24 +78,29 @@ chrome.runtime.onInstalled.addListener(() => {
     }
 });
 
+function hasContent(cust: SavedCustomization): boolean {
+    return Boolean(cust.customTitle || cust.customFaviconDataUrl);
+}
+
 // Lookup precedence: tab record (if same-origin with the current url) -> url
-// record -> site record.
+// record -> site record. A content-empty record at any tier falls through to
+// the next one instead of shadowing it.
 export async function lookupCustomization(
     tabId: number,
     url: string
 ): Promise<SavedCustomization | undefined> {
     const tabCust = await getCustomization(tabId);
-    if (tabCust && sameOrigin(tabCust.url, url)) {
+    if (tabCust && sameOrigin(tabCust.url, url) && hasContent(tabCust)) {
         return tabCust;
     }
     const urlCust = await getUrlCustomization(url);
-    if (urlCust) return urlCust;
+    if (urlCust && hasContent(urlCust)) return urlCust;
     return getSiteCustomization(url);
 }
 
 async function reapply(tabId: number, url: string): Promise<void> {
     const cust = await lookupCustomization(tabId, url);
-    if (cust && (cust.customTitle || cust.customFaviconDataUrl)) {
+    if (cust && hasContent(cust)) {
         applyToTab(tabId, cust.customTitle, cust.customFaviconDataUrl);
     }
 }

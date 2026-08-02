@@ -5,6 +5,7 @@ import {
     MouseEvent,
     useCallback,
     useEffect,
+    useRef,
     useState,
 } from "react";
 import { EmojiPicker } from "./EmojiPicker";
@@ -84,6 +85,11 @@ export const App = () => {
     const [tabUrl, setTabUrl] = useState("");
     const [canCustomize, setCanCustomize] = useState(true);
     const [initialized, setInitialized] = useState(false);
+    // The scope last known to match what's actually persisted for this
+    // tab/url — compared against `scope` in submit so a debounced write with
+    // no real scope switch (e.g. just opening the popup) doesn't clear a
+    // coexisting tier. Updated after every submit, not just on load.
+    const loadedScopeRef = useRef<Scope>("tab");
 
     // Follow the system color scheme.
     useEffect(() => {
@@ -120,18 +126,21 @@ export const App = () => {
                     setTitle(existing.customTitle);
                     setEmoji(existing.emojiText);
                     setScope(existing.scope);
+                    loadedScopeRef.current = existing.scope;
                 } else if (tab.url) {
                     const urlCust = await getUrlCustomization(tab.url);
                     if (urlCust) {
                         setTitle(urlCust.customTitle);
                         setEmoji(urlCust.emojiText);
                         setScope("url");
+                        loadedScopeRef.current = "url";
                     } else {
                         const site = await getSiteCustomization(tab.url);
                         if (site) {
                             setTitle(site.customTitle);
                             setEmoji(site.emojiText);
                             setScope("site");
+                            loadedScopeRef.current = "site";
                         }
                     }
                 }
@@ -162,18 +171,26 @@ export const App = () => {
             };
             void setCustomization(tabId, { ...saved, url: tabUrl, scope });
             if (tabUrl) {
+                // Only clear the *other* tiers when the user actually
+                // switched scope this session — a debounced re-submit with
+                // no scope change (e.g. merely opening the popup, or editing
+                // text within the same scope) must not wipe out a coexisting
+                // record in a different tier (e.g. a site-wide memory set
+                // from a different page of the same site).
+                const scopeChanged = scope !== loadedScopeRef.current;
                 if (scope === "url") {
                     void setUrlCustomization(tabUrl, saved);
-                    void clearSiteCustomization(tabUrl);
+                    if (scopeChanged) void clearSiteCustomization(tabUrl);
                 } else if (scope === "site") {
                     void setSiteCustomization(tabUrl, saved);
-                    void clearUrlCustomization(tabUrl);
-                } else {
+                    if (scopeChanged) void clearUrlCustomization(tabUrl);
+                } else if (scopeChanged) {
                     void clearUrlCustomization(tabUrl);
                     void clearSiteCustomization(tabUrl);
                 }
             }
         }
+        loadedScopeRef.current = scope;
 
         sendMessage({ type: "apply", tabId, title, faviconDataUrl });
     }, [tabId, canCustomize, mode, emoji, title, tabUrl, scope]);
@@ -210,6 +227,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
+        loadedScopeRef.current = "tab";
         if (tabId != null) sendMessage({ type: "restoreTab", tabId });
     };
 
@@ -218,6 +236,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
+        loadedScopeRef.current = "tab";
         sendMessage({ type: "restoreAll" });
     };
 

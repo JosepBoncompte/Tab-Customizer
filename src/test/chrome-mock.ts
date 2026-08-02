@@ -16,9 +16,22 @@ export function installChromeMock(): { storage: Record<string, unknown> } {
             cb();
         },
     };
+    // No-op listener stubs so modules that register chrome.* listeners at
+    // module scope (e.g. background.ts) can be imported under test.
+    const noop = () => {};
     (globalThis as Record<string, unknown>).chrome = {
         storage: { local },
-        runtime: { lastError: undefined },
+        runtime: {
+            lastError: undefined,
+            onMessage: { addListener: noop },
+            onInstalled: { addListener: noop },
+            onStartup: { addListener: noop },
+            setUninstallURL: noop,
+        },
+        tabs: {
+            onUpdated: { addListener: noop },
+            onRemoved: { addListener: noop },
+        },
     };
     return { storage: data };
 }
