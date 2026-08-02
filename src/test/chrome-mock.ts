@@ -50,6 +50,8 @@ export function installChromeMock(): ChromeMock {
             onInstalled: { addListener: noop },
             onStartup: { addListener: noop },
             setUninstallURL: noop,
+            getURL: (path: string) =>
+                `chrome-extension://test-extension-id${path}`,
         },
         tabs: {
             onUpdated: { addListener: noop },

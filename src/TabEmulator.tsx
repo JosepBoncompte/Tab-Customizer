@@ -1,8 +1,10 @@
-import { ChangeEvent, MouseEvent } from "react";
+import { ChangeEvent, MouseEvent, useEffect, useState } from "react";
+import { realFaviconUrl } from "./lib/faviconPreview";
 
 type Props = {
     emoji: string;
     title: string;
+    pageUrl: string;
     disabled?: boolean;
     onEmojiChange: (event: ChangeEvent<HTMLInputElement>) => void;
     onTitleChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -10,31 +12,50 @@ type Props = {
     onReset: () => void;
 };
 
-// A small preview that mimics a browser tab: the emoji "favicon", the editable
-// title, and a reset (✕) button.
+// A small preview that mimics a browser tab: the emoji (or, until one is
+// chosen, the page's real favicon) as the "icon", the editable title, and a
+// reset (✕) button.
 export const TabEmulator = ({
     emoji,
     title,
+    pageUrl,
     disabled,
     onEmojiChange,
     onTitleChange,
     onEmojiClick,
     onReset,
 }: Props) => {
+    const [faviconFailed, setFaviconFailed] = useState(false);
+    // A new page gets a fresh attempt at showing its favicon.
+    useEffect(() => setFaviconFailed(false), [pageUrl]);
+
+    const faviconUrl = emoji ? "" : realFaviconUrl(pageUrl);
+    const showFavicon = Boolean(faviconUrl) && !faviconFailed;
+
     return (
         <div className="row-of-tab-emulators">
             <div className="tab-emulator tab-emulator-aux left" />
             <div className="tab-emulator">
-                <input
-                    type="text"
-                    className="icon"
-                    size={1}
-                    placeholder="🔥"
-                    value={emoji}
-                    disabled={disabled}
-                    onChange={onEmojiChange}
-                    onClick={onEmojiClick}
-                />
+                <div className="icon-wrap">
+                    {showFavicon && (
+                        <img
+                            className="real-favicon"
+                            src={faviconUrl}
+                            alt=""
+                            onError={() => setFaviconFailed(true)}
+                        />
+                    )}
+                    <input
+                        type="text"
+                        className="icon"
+                        size={1}
+                        placeholder={showFavicon ? "" : "🔥"}
+                        value={emoji}
+                        disabled={disabled}
+                        onChange={onEmojiChange}
+                        onClick={onEmojiClick}
+                    />
+                </div>
                 <input
                     type="text"
                     className="title-input"

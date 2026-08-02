@@ -336,6 +336,7 @@ export const App = () => {
             <TabEmulator
                 emoji={emoji}
                 title={title}
+                pageUrl={tabUrl}
                 disabled={!canCustomize}
                 onEmojiChange={handleWriteEmoji}
                 onTitleChange={handleWriteTitle}
