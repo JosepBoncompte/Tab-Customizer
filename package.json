@@ -5,8 +5,8 @@
   "dependencies": {
     "@amplitude/analytics-browser": "^2.6.1",
     "frimousse": "^0.3.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
   },
   "scripts": {
     "build": "webpack --config webpack.config.js",
@@ -19,10 +19,10 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/chrome": "^0.1.42",
-    "@types/node": "^20.11.30",
-    "@types/react": "^18.3.29",
-    "@types/react-dom": "^18.3.7",
+    "@types/chrome": "^0.2.5",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.4",
     "eslint": "^10.4.1",
@@ -39,7 +39,7 @@
     "typescript-eslint": "^8.60.0",
     "vitest": "^4.1.10",
     "webpack": "^5.75.0",
-    "webpack-cli": "^5.0.1"
+    "webpack-cli": "^7.2.2"
   },
   "description": "Customize Your Browser Experience. Change the icon and title of any tab.",
   "main": "src/index.tsx",
