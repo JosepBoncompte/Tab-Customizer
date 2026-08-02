@@ -25,25 +25,29 @@ export function lastGrapheme(input: string): string {
 }
 
 /**
- * Renders an emoji to a 32×32 base64 PNG suitable for use as a favicon href.
+ * Renders an emoji to a 64×64 base64 PNG suitable for use as a favicon href.
  * `color` only affects monochrome glyphs (e.g. ✕, ™); full-color emoji are
  * drawn by the system emoji font regardless.
  */
 export function emojiToFaviconDataUrl(emoji: string, color = "#888"): string {
     const grapheme = splitGraphemes(emoji.trim())[0] ?? "";
     if (!grapheme) return "";
-
+    const SIZE = 64;
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
     if (!context) return "";
-
-    canvas.width = 32;
-    canvas.height = 32;
-    context.font = "bold 30px Arial";
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    let fontSize = 56;
+    context.font = `${fontSize}px system-ui, sans-serif`;
+    const width = context.measureText(grapheme).width;
+    if (width > SIZE - 4) {
+        fontSize = Math.floor(fontSize * ((SIZE - 4) / width));
+        context.font = `${fontSize}px system-ui, sans-serif`;
+    }
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = color;
-    context.fillText(grapheme, 16, 18);
-
+    context.fillText(grapheme, SIZE / 2, SIZE / 2 + fontSize * 0.06);
     return canvas.toDataURL("image/png");
 }
