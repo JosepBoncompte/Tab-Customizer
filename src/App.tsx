@@ -92,9 +92,6 @@ export const App = () => {
     const [emoji, setEmoji] = useState("");
     const [title, setTitle] = useState("");
     const [scope, setScope] = useState<Scope>("tab");
-    // Always shown (see handleEmojiInputClick) — kept as state rather than a
-    // constant so a click can still affirmatively keep it open/in view.
-    const [showEmojiPicker, setShowEmojiPicker] = useState(true);
     const [tabId, setTabId] = useState<number | null>(null);
     const [tabUrl, setTabUrl] = useState("");
     const [canCustomize, setCanCustomize] = useState(true);
@@ -284,8 +281,6 @@ export const App = () => {
     // typing an emoji directly still works.
     const handleEmojiInputClick = (event: MouseEvent<HTMLInputElement>) => {
         event.stopPropagation();
-        setShowEmojiPicker(true);
-        track("emoji_picker_opened");
         pickerRef.current?.scrollIntoView({
             behavior: "smooth",
             block: "nearest",
@@ -442,7 +437,7 @@ export const App = () => {
 
             <CustomizationList onForget={handleForget} />
 
-            {showEmojiPicker && canCustomize && (
+            {canCustomize && (
                 <div ref={pickerRef}>
                     <EmojiPicker onSelectedEmoji={handleChooseEmoji} />
                 </div>
