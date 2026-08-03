@@ -6,8 +6,8 @@
     /* Miniature browser chrome: strip (darkest) -> inactive tab -> active
        tab/toolbar (brightest), so the preview reads as layered tab surfaces
        instead of one flat block. */
-    --strip-bg: #cfd4da;
-    --tab-inactive-bg: #eceef2;
+    --strip-bg: #c9ced7;
+    --tab-inactive-bg: #e2e6ec;
     --tab-active-bg: #ffffff;
     --tab-fg: #222222;
     --tab-placeholder: #9aa0a6;
@@ -27,9 +27,9 @@
     --tabify-fg: #eeeeee;
     --tabify-muted: #a1a1a1;
 
-    --strip-bg: #0a0a0b;
-    --tab-inactive-bg: #333336;
-    --tab-active-bg: #48484d;
+    --strip-bg: #191a1f;
+    --tab-inactive-bg: #2e2f35;
+    --tab-active-bg: #4a4b52;
     --tab-fg: #f0f0f0;
     --tab-placeholder: #999999;
 
@@ -82,11 +82,14 @@ button:focus-visible {
     font-weight: 600;
 }
 
-/* Bleeds past the container's own side padding so the strip reads as a
-   full-width browser window rather than an inset card. */
+/* A small browser window: rounded window frame, tab strip, then the page area
+   the active tab merges into. The frame's own border keeps it legible in light
+   mode, where the active tab and the popup background are both near-white. */
 .tab-chrome {
-    width: calc(100% + 28px);
-    margin: 0 -14px;
+    width: 100%;
+    border: 1px solid var(--btn-border);
+    border-radius: 10px;
+    background-color: var(--strip-bg);
 }
 
 .tab-strip {
@@ -95,19 +98,20 @@ button:focus-visible {
     flex-direction: row;
     align-items: flex-end;
     justify-content: center;
+    gap: 3px;
     width: 100%;
-    height: 56px;
-    padding-top: 8px;
-    background-color: var(--strip-bg);
-    overflow: visible;
+    height: 50px;
+    padding: 10px 6px 0;
 }
 
 /* Same colour as the active tab: this is what sells the "browser tab" cue —
-   the active tab visually merges straight into the content/toolbar below. */
+   the active tab merges straight into the page area below. Kept thin so it
+   reads as the top of the page, not an empty content slab. */
 .tab-toolbar {
     width: 100%;
-    height: 42px;
+    height: 20px;
     background-color: var(--tab-active-bg);
+    border-radius: 0 0 9px 9px;
 }
 
 .chrome-tab {
@@ -115,25 +119,26 @@ button:focus-visible {
     box-sizing: border-box;
 }
 
+/* Squared outer top corner so each neighbour reads as a tab continuing off
+   past the window edge, rather than a detached pill. */
 .chrome-tab-inactive {
-    flex: 0 0 40px;
+    flex: 0 0 58px;
     height: 30px;
     background-color: var(--tab-inactive-bg);
-    border-radius: 8px 8px 0 0;
     z-index: 1;
 }
 .chrome-tab-inactive.chrome-tab-left {
-    margin-right: -8px;
+    border-radius: 0 8px 0 0;
 }
 .chrome-tab-inactive.chrome-tab-right {
-    margin-left: -8px;
+    border-radius: 8px 0 0 0;
 }
 
 .chrome-tab-active {
     z-index: 2;
     flex: 1 1 auto;
-    max-width: 250px;
-    height: 48px;
+    max-width: 210px;
+    height: 40px;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -151,23 +156,26 @@ button:focus-visible {
     content: "";
     position: absolute;
     bottom: 0;
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
 }
+/* The carved-out quarter circle is centred on the shoulder's TOP outer corner,
+   which leaves the fill below it — the outward flare. Centring it on the bottom
+   corner instead produces a convex bump pointing the wrong way. */
 .chrome-tab-active::before {
-    left: -8px;
+    left: -9px;
     background: radial-gradient(
-        circle at bottom left,
-        transparent 8px,
-        var(--tab-active-bg) 8px
+        circle at top left,
+        transparent 9px,
+        var(--tab-active-bg) 9px
     );
 }
 .chrome-tab-active::after {
-    right: -8px;
+    right: -9px;
     background: radial-gradient(
-        circle at bottom right,
-        transparent 8px,
-        var(--tab-active-bg) 8px
+        circle at top right,
+        transparent 9px,
+        var(--tab-active-bg) 9px
     );
 }
 
