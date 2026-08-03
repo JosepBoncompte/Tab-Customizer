@@ -35,10 +35,22 @@ import { ExtensionMessage, SavedCustomization, Scope } from "./lib/types";
 
 type Mode = "dark" | "light";
 
-const SCOPE_OPTIONS: Array<{ value: Scope; label: string }> = [
-    { value: "tab", label: "This tab" },
-    { value: "url", label: "This page" },
-    { value: "site", label: "This site" },
+const SCOPE_OPTIONS: Array<{ value: Scope; label: string; hint: string }> = [
+    {
+        value: "tab",
+        label: "This tab",
+        hint: "Only this tab, until you close it. Nothing is saved.",
+    },
+    {
+        value: "url",
+        label: "This page",
+        hint: "Remember this exact page address, including after you restart the browser.",
+    },
+    {
+        value: "site",
+        label: "This site",
+        hint: "Remember every page on this site, including after you restart the browser.",
+    },
 ];
 
 const RANDOM_TITLES = [
@@ -383,7 +395,7 @@ export const App = () => {
                         <label
                             key={option.value}
                             className="segment"
-                            title={option.label}
+                            title={option.hint}
                         >
                             <input
                                 type="radio"

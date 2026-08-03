@@ -101,7 +101,7 @@ button:focus-visible {
     gap: 3px;
     width: 100%;
     height: 50px;
-    padding: 10px 6px 0;
+    padding: 10px 4px 0;
 }
 
 /* Same colour as the active tab: this is what sells the "browser tab" cue —
@@ -122,7 +122,7 @@ button:focus-visible {
 /* Squared outer top corner so each neighbour reads as a tab continuing off
    past the window edge, rather than a detached pill. */
 .chrome-tab-inactive {
-    flex: 0 0 58px;
+    flex: 0 0 34px;
     height: 30px;
     background-color: var(--tab-inactive-bg);
     z-index: 1;
@@ -137,7 +137,7 @@ button:focus-visible {
 .chrome-tab-active {
     z-index: 2;
     flex: 1 1 auto;
-    max-width: 210px;
+    max-width: 100%;
     height: 40px;
     display: flex;
     flex-direction: row;
@@ -386,27 +386,9 @@ input:disabled {
     width: 100%;
 }
 
-/* Primary-ish: this tab's reset, the common case. */
-.resetTabBtn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
-    border: 1px solid var(--btn-border);
-    border-radius: var(--radius);
-    background-color: var(--btn-bg);
-    color: var(--btn-fg);
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-.resetTabBtn:hover {
-    background-color: var(--btn-bg-hover);
-}
-
-/* Subordinate: same button system, but quieter — smaller, borderless until
-   hovered — since restoring every tab is the destructive-ish global action. */
+/* Two peer actions, deliberately the same weight: neither is the primary call
+   to action, and highlighting one made the other look disabled. */
+.resetTabBtn,
 .restoreAllBtn {
     display: inline-flex;
     align-items: center;
@@ -420,9 +402,11 @@ input:disabled {
     font-size: 12px;
     cursor: pointer;
 }
+.resetTabBtn:hover,
 .restoreAllBtn:hover {
     border-color: var(--btn-border);
     background-color: var(--btn-bg-hover);
+    color: var(--btn-fg);
 }
 
 .manageList {
