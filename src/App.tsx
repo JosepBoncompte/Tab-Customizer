@@ -36,9 +36,9 @@ import { ExtensionMessage, SavedCustomization, Scope } from "./lib/types";
 type Mode = "dark" | "light";
 
 const SCOPE_OPTIONS: Array<{ value: Scope; label: string }> = [
-    { value: "tab", label: "Just this tab" },
+    { value: "tab", label: "This tab" },
     { value: "url", label: "This page" },
-    { value: "site", label: "This whole site" },
+    { value: "site", label: "This site" },
 ];
 
 const RANDOM_TITLES = [
@@ -92,7 +92,9 @@ export const App = () => {
     const [emoji, setEmoji] = useState("");
     const [title, setTitle] = useState("");
     const [scope, setScope] = useState<Scope>("tab");
-    const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+    // Always shown (see handleEmojiInputClick) — kept as state rather than a
+    // constant so a click can still affirmatively keep it open/in view.
+    const [showEmojiPicker, setShowEmojiPicker] = useState(true);
     const [tabId, setTabId] = useState<number | null>(null);
     const [tabUrl, setTabUrl] = useState("");
     const [canCustomize, setCanCustomize] = useState(true);
@@ -110,6 +112,9 @@ export const App = () => {
     // mutation like a stuck document.title — setTabProperties treats an
     // empty title as "leave it alone", not "restore it"; only reload does.
     const appliedRef = useRef(false);
+    // Scroll target for handleEmojiInputClick — the picker itself never
+    // mounts/unmounts anymore, so there's nothing to toggle, only to scroll to.
+    const pickerRef = useRef<HTMLDivElement>(null);
 
     // Follow the system color scheme.
     useEffect(() => {
@@ -273,18 +278,22 @@ export const App = () => {
         setTitle(event.target.value);
     };
 
-    const handleToggleEmojiPicker = (event: MouseEvent<HTMLInputElement>) => {
+    // The picker is always mounted below; clicking the icon field just keeps
+    // it open and brings it into view rather than toggling it away — doing
+    // that here (not on focus) leaves native focus on the input alone, so
+    // typing an emoji directly still works.
+    const handleEmojiInputClick = (event: MouseEvent<HTMLInputElement>) => {
         event.stopPropagation();
-        setShowEmojiPicker((v) => {
-            const next = !v;
-            if (next) track("emoji_picker_opened");
-            return next;
+        setShowEmojiPicker(true);
+        track("emoji_picker_opened");
+        pickerRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "nearest",
         });
     };
 
     const handleChooseEmoji = (selected: string) => {
         setEmoji(selected);
-        setShowEmojiPicker(false);
         track("emoji_selected");
     };
 
@@ -354,11 +363,10 @@ export const App = () => {
                 disabled={!canCustomize}
                 onEmojiChange={handleWriteEmoji}
                 onTitleChange={handleWriteTitle}
-                onEmojiClick={handleToggleEmojiPicker}
+                onEmojiClick={handleEmojiInputClick}
                 onReset={handleReset}
                 onSubmit={submit}
             />
-            <div className="tab-emulator-footer" />
 
             {!canCustomize && (
                 <p className="hint">
@@ -367,25 +375,38 @@ export const App = () => {
                 </p>
             )}
 
-            <div
-                className="scopeControl"
-                role="radiogroup"
-                aria-label="Remember this customization"
-            >
-                <span className="scopeLabel">Remember:</span>
-                {SCOPE_OPTIONS.map((option) => (
-                    <label key={option.value} className="scopeOption">
-                        <input
-                            type="radio"
-                            name="scope"
-                            value={option.value}
-                            checked={scope === option.value}
-                            disabled={!canCustomize}
-                            onChange={() => setScope(option.value)}
-                        />
-                        {option.label}
-                    </label>
-                ))}
+            <div className="scope-field">
+                <span className="scopeLabel" id="scope-label">
+                    Remember:
+                </span>
+                <div
+                    className="segmented"
+                    role="radiogroup"
+                    aria-labelledby="scope-label"
+                >
+                    {SCOPE_OPTIONS.map((option) => (
+                        <label
+                            key={option.value}
+                            className="segment"
+                            title={option.label}
+                        >
+                            <input
+                                type="radio"
+                                name="scope"
+                                className="segment-input"
+                                value={option.value}
+                                checked={scope === option.value}
+                                disabled={!canCustomize}
+                                onChange={() => setScope(option.value)}
+                            />
+                            {option.label}
+                        </label>
+                    ))}
+                </div>
+                <p className="scope-hint">
+                    “This tab” is forgotten automatically when you close the
+                    tab.
+                </p>
             </div>
 
             <div className="submitButtonDiv">
@@ -399,19 +420,32 @@ export const App = () => {
                     🔀 Surprise me
                 </button>
             </div>
-            <button
-                type="button"
-                className="restoreAllBtn"
-                onClick={handleRestoreAll}
-                title="Restore every tab's original icon & title (run this before uninstalling)"
-            >
-                Restore all tabs
-            </button>
+
+            <div className="resetRow">
+                <button
+                    type="button"
+                    className="resetTabBtn"
+                    onClick={handleReset}
+                    title="Reset this tab's icon & title"
+                >
+                    Reset this tab
+                </button>
+                <button
+                    type="button"
+                    className="restoreAllBtn"
+                    onClick={handleRestoreAll}
+                    title="Restore every tab's original icon & title (run this before uninstalling)"
+                >
+                    Reset all tabs
+                </button>
+            </div>
 
             <CustomizationList onForget={handleForget} />
 
             {showEmojiPicker && canCustomize && (
-                <EmojiPicker onSelectedEmoji={handleChooseEmoji} />
+                <div ref={pickerRef}>
+                    <EmojiPicker onSelectedEmoji={handleChooseEmoji} />
+                </div>
             )}
         </div>
     );

@@ -20,9 +20,10 @@ type Props = {
     onSubmit: () => void;
 };
 
-// A small preview that mimics a browser tab: the emoji (or, until one is
-// chosen, the page's real favicon) as the "icon", the editable title, and a
-// reset (✕) button.
+// A miniature browser chrome: a tab strip (two dimmed flanking tabs behind a
+// taller active tab) sitting on a toolbar the active tab merges into. The
+// active tab holds the emoji (or, until one is chosen, the page's real
+// favicon) as the "icon", the editable title, and a reset (✕) button.
 export const TabEmulator = ({
     emoji,
     title,
@@ -46,50 +47,59 @@ export const TabEmulator = ({
     };
 
     return (
-        <div className="row-of-tab-emulators">
-            <div className="tab-emulator tab-emulator-aux left" />
-            <div className="tab-emulator">
-                <div className="icon-wrap">
-                    {showFavicon && (
-                        <img
-                            className="real-favicon"
-                            src={faviconUrl}
-                            alt=""
-                            onError={() => setFaviconFailed(true)}
+        <div className="tab-chrome">
+            <div className="tab-strip">
+                <div
+                    className="chrome-tab chrome-tab-inactive chrome-tab-left"
+                    aria-hidden="true"
+                />
+                <div className="chrome-tab chrome-tab-active">
+                    <div className="icon-wrap">
+                        {showFavicon && (
+                            <img
+                                className="real-favicon"
+                                src={faviconUrl}
+                                alt=""
+                                onError={() => setFaviconFailed(true)}
+                            />
+                        )}
+                        <input
+                            type="text"
+                            className="icon"
+                            size={1}
+                            placeholder={showFavicon ? "" : "🔥"}
+                            value={emoji}
+                            disabled={disabled}
+                            onChange={onEmojiChange}
+                            onClick={onEmojiClick}
+                            onKeyDown={handleKeyDown}
                         />
-                    )}
+                    </div>
                     <input
                         type="text"
-                        className="icon"
-                        size={1}
-                        placeholder={showFavicon ? "" : "🔥"}
-                        value={emoji}
+                        className="title-input"
+                        placeholder="Write a title..."
+                        value={title}
                         disabled={disabled}
-                        onChange={onEmojiChange}
-                        onClick={onEmojiClick}
+                        onChange={onTitleChange}
                         onKeyDown={handleKeyDown}
                     />
+                    <button
+                        type="button"
+                        className="cross"
+                        onClick={onReset}
+                        title="Reset this tab"
+                        aria-label="Reset this tab"
+                    >
+                        ✕
+                    </button>
                 </div>
-                <input
-                    type="text"
-                    className="title-input"
-                    placeholder="Write a title..."
-                    value={title}
-                    disabled={disabled}
-                    onChange={onTitleChange}
-                    onKeyDown={handleKeyDown}
+                <div
+                    className="chrome-tab chrome-tab-inactive chrome-tab-right"
+                    aria-hidden="true"
                 />
-                <button
-                    type="button"
-                    className="cross"
-                    onClick={onReset}
-                    title="Reset this tab"
-                    aria-label="Reset this tab"
-                >
-                    ✕
-                </button>
             </div>
-            <div className="tab-emulator tab-emulator-aux right" />
+            <div className="tab-toolbar" aria-hidden="true" />
         </div>
     );
 };
