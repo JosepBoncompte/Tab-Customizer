@@ -4,10 +4,12 @@
 
 Reviewer complaints addressed first, then the rest.
 
-1. **Stuck favicon, fixed at the root.** The extension now only ever adds/updates a single
-   identified `<link>` of its own and never touches the page's own favicon `<link>` tags.
+1. **Stuck favicon, fixed at the root.** The extension never overwrites the `href` of the
+   page's own favicon `<link>` tags; it adds its own identified `<link>` and reversibly
+   neutralizes the page's (stashing `rel`, restoring it byte-exact on reset), which is what
+   makes Chrome actually adopt the new icon while keeping the real icon address intact.
    Reset removes that link and reloads the page so Chrome re-caches the site's real icon.
-   **Restore all tabs** now sweeps *every* open tab (not just ones with a tab-keyed record)
+   **Reset all tabs** now sweeps *every* open tab (not just ones with a tab-keyed record)
    and clears all saved customizations — the safety net to run before uninstalling. A
    `## Stuck favicon?` README section is wired to `chrome.runtime.setUninstallURL`, so anyone
    who uninstalls first still gets the fix.
@@ -31,8 +33,8 @@ Reviewer complaints addressed first, then the rest.
    dropped from 321KB to 237KB.
 8. Perf/UX: no-op storage writes and script injections eliminated; Reset only reloads a tab that
    was actually customized; Enter applies immediately; visible focus rings; "Surprise me" label
-   on the randomizer; "Restore all tabs" demoted to a subordinate action so it doesn't compete
-   with Reset.
+   on the randomizer; "Reset all tabs" demoted to a subordinate action so it doesn't
+   compete with "Reset this tab".
 9. Build/security: 10 npm vulnerabilities (1 critical) fixed; upgraded to React 19; added a
    vitest harness (73 tests) and GitHub Actions CI; `dist/` is now a self-contained, loadable,
    zippable extension package via `npm run package`.
@@ -50,10 +52,20 @@ because an earlier row passed on a different site.
       confirm both apply to the tab immediately. Click **Reset (✕)** → confirm the tab reloads
       and the site's original favicon and title return, with no leftover emoji anywhere (title
       bar, tab strip, task switcher if visible).
-- [ ] **No-favicon site** (any page that serves no favicon, e.g. a local `file://` page or a
-      minimal test page without a `<link rel="icon">`): repeat the same set → confirm → Reset
+- [ ] **No-favicon site** — must be http(s), since the extension cannot script `file://` or
+      `chrome://` pages at all. Use a served page with no `<link rel="icon">` (e.g.
+      `http://example.com`): repeat the same set → confirm → Reset
       flow. Confirm the emoji still applies and Reset still cleanly returns to "no favicon"
       (exercises the cache-buster path, not just the "real icon present" path).
+
+- [ ] **The icon actually changes (2026-08-03 regression, highest priority):** on a site that
+      has its own favicon, pick an emoji and confirm the **tab strip icon changes**, not just the
+      title. This broke once already: only appending our own `<link>` isn't enough, because
+      Chrome keeps honoring the page's own `rel="icon"`. Then Reset and confirm the site's real
+      icon returns after the reload — that verifies the `rel` stash/restore round-trip.
+- [ ] **Typing vs picking:** type an emoji directly into the icon field (the picker is now always
+      visible below) and confirm it applies; then pick one from the picker and confirm that
+      applies too. Both paths must change the real tab icon.
 
 ### SPA / dynamic title survival
 
@@ -75,10 +87,10 @@ because an earlier row passed on a different site.
       a **new** tab to a different path on the same origin → confirm it applies there too,
       without ever having opened the popup on that new tab.
 
-### Restore all tabs
+### Reset all tabs
 
 - [ ] With at least one tab-scoped customization and one site-applied tab open, click
-      **Restore all tabs** in the popup. Confirm every customized tab reverts (reloads, original
+      **Reset all tabs** in the popup. Confirm every customized tab reverts (reloads, original
       favicon/title back). Then open the service worker console (`chrome://extensions` → Tab
       Customizer → "service worker" link → Console) and run:
       ```js
@@ -138,7 +150,7 @@ because an earlier row passed on a different site.
 ### Keyboard-only walkthrough
 
 - [ ] Using Tab/Shift+Tab and arrow keys only (no mouse), navigate through: emoji input, title
-      input, scope radio group, Reset button, Surprise me, Restore all tabs, and the manage
+      input, scope radio group, Reset this tab, Reset all tabs, Surprise me, and the manage
       view's forget buttons (expand the `<details>` first). Confirm a visible focus ring appears
       on every focusable control.
 - [ ] Specifically check the emoji input, title input, and Reset button inside the tab preview
@@ -180,7 +192,7 @@ because an earlier row passed on a different site.
 
 - Mention the three persistence scopes by name: "Just this tab" (default), "This page", and
   "This whole site" — and that page/site scopes survive closing and reopening the browser.
-- Mention **Restore all tabs** as a one-click safety net (especially useful before
+- Mention **Reset all tabs** as a one-click safety net (especially useful before
   uninstalling).
 - Mention that the stuck-favicon issue reported in past reviews is fixed at the root, with a
   link to the README's `## Stuck favicon?` section for anyone still seeing a cached icon from
@@ -205,7 +217,7 @@ taste, and post manually from the Chrome Web Store developer dashboard.**
 > favicon tags, so a reload always lets Chrome re-cache the real icon.
 >
 > If a tab from before the update is still stuck: open the extension popup on that tab and
-> click "Restore all tabs" (works even for tabs you didn't customize this session), or just
+> click "Reset all tabs" (works even for tabs you didn't customize this session), or just
 > revisit/reload the affected site — that's usually enough on its own. If it's still stuck
 > after that, go to Chrome Settings → Privacy and security → Delete browsing data → check
 > "Cached images and files" → Clear data, then revisit the site. You never need to delete or
@@ -238,7 +250,7 @@ None block the release, but decide on the first two before you submit.
   tab, page, and site records for the tab's URL, so pressing ✕ on one page of a site-scoped
   customization removes the record you created elsewhere. The other open tabs on that origin
   keep their injected link and custom title until they reload, and because their record is gone,
-  ✕ in those popups becomes a no-op — only a manual reload or "Restore all tabs" clears them.
+  ✕ in those popups becomes a no-op — only a manual reload or "Reset all tabs" clears them.
   Fixing it means clearing only the tier the tab's own record is scoped to (the rule the manage
   view's forget already uses), which changes documented Reset behaviour — hence left for you.
 - **A pre-1.5 (1.4.0) customization loses its title on upgrade.** Records from that era used

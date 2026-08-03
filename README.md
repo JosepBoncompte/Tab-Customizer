@@ -20,9 +20,9 @@ It lets you personalize tab titles and changing icons for emojis, and letters.
 - ✅ Choose how long it sticks 🔒 — just this tab, this page, or your whole site (page & site survive closing and reopening the browser)
 - ✅ allow to add emojis or letters as Icons ❤️🔥
 - ✅ fast access to native emojis
-- ✅ can reset 🎚️ a single tab, or hit **Restore all tabs** to revert everything at once
+- ✅ can reset 🎚️ a single tab, or hit **Reset all tabs** to revert everything at once
 - ✅ random emoji and title by default
-- ✅ never touches the page's own favicon, so it never gets stuck 🔧
+- ✅ never overwrites the page's own favicon address, so it never gets stuck 🔧
 
 
 ### Chrome
@@ -33,13 +33,13 @@ You can download the extension [here](https://microsoftedge.microsoft.com/addons
 ## Stuck favicon?
 If a tab still shows an emoji icon after you reset it — or even after you've uninstalled the extension — that's a known Chrome quirk, not permanent damage to your browser or profile.
 
-**Why it happens:** Chrome keeps its own profile-level favicon cache keyed by page URL, and extensions have no API to evict entries from it. The current version of Tab Customizer never touches a page's own favicon `<link>` tags — it only adds a separate one of its own — so reloading the page lets Chrome re-cache the site's real icon.
+**Why it happens:** Chrome keeps its own profile-level favicon cache keyed by page URL, and extensions have no API to evict entries from it. Tab Customizer never changes the address of a page's own icon — it adds its own icon tag and temporarily sets the page's own ones aside, putting them back exactly as they were when you reset. Because the page's real icon address is never overwritten, reloading the page always lets Chrome re-cache the site's real icon.
 
 **Fix it now:**
 1. Revisit or reload the affected site. That's usually all it takes.
-2. Still stuck? Go to Chrome Settings → Privacy and security → Delete browsing data → check "Cached images and files" → Clear data, then revisit the site.
+2. Still stuck? Go to Chrome Settings → Privacy and security → Delete browsing data → check "Cached images and files" → Clear data, then revisit the site. (In Edge: Settings → Privacy, search, and services → Clear browsing data → "Cached images and files".)
 
-**Prevent it next time:** before you uninstall, click **Restore all tabs** in the popup — it restores every tab you customized and clears the extension's saved data.
+**Prevent it next time:** before you uninstall, click **Reset all tabs** in the popup — it restores every tab you customized and clears the extension's saved data.
 
 You never need to delete or recreate your Chrome profile to fix this.
 
