@@ -5,9 +5,11 @@
 // outer-scope variables), or serialization will break them.
 
 /**
- * Apply a custom title and favicon WITHOUT mutating the page's own icon links.
- * We only ever add/update our single identified <link>, appended last so Chrome
- * prefers it. An empty emoji removes our link.
+ * Apply a custom title and favicon by neutralizing the page's own icon links
+ * (never their href — only their rel, stashed for an exact restore) and
+ * adding/updating our single identified <link>. Chrome only honors our icon
+ * once the page's own rel="icon" links stop looking like icon links; an
+ * empty emoji removes our link.
  */
 export function setTabProperties(
     newTitle: string,
@@ -30,6 +32,22 @@ export function setTabProperties(
     const head = document.head || document.getElementsByTagName("head")[0];
     if (!head) return;
 
+    // Stash attr name must match restoreTabProperties's literal exactly.
+    const STASH_ATTR = "data-tabify-rel";
+    const DISABLED_REL = "tabify-disabled";
+    const ownLinks = Array.prototype.slice.call(
+        head.getElementsByTagName("link")
+    ) as HTMLLinkElement[];
+    for (let i = 0; i < ownLinks.length; i++) {
+        const l = ownLinks[i];
+        if (l.id === faviconId || l.hasAttribute(STASH_ATTR)) continue;
+        const rel = l.getAttribute("rel") || "";
+        if (rel.toLowerCase().indexOf("icon") !== -1) {
+            l.setAttribute(STASH_ATTR, rel);
+            l.setAttribute("rel", DISABLED_REL);
+        }
+    }
+
     let link = existing;
     if (!link) {
         link = document.createElement("link");
@@ -44,12 +62,13 @@ export function setTabProperties(
 }
 
 /**
- * Remove our injected link so the page's own favicon wins on the next load.
- * If OUR link was present and the page has no icon link of its own, advertise
- * /favicon.ico with a cache-buster as a best effort to nudge Chrome to
- * re-fetch the canonical icon. Gated on `ours` — this function runs on every
- * open tab during a sweep, most of which we never touched, and must not
- * mutate those.
+ * Remove our injected link and reverse the rel-neutralization from
+ * setTabProperties (exact round-trip; href was never touched, so nothing to
+ * restore there). If OUR link was present and the page has no icon link of
+ * its own, advertise /favicon.ico with a cache-buster as a best effort to
+ * nudge Chrome to re-fetch the canonical icon. Gated on `ours` — this
+ * function runs on every open tab during a sweep, most of which we never
+ * touched, and must not mutate those.
  * Returns whether our link was found (and removed), so a caller can tell
  * customized tabs apart from untouched ones.
  */
@@ -59,6 +78,18 @@ export function restoreTabProperties(faviconId: string): boolean {
 
     const head = document.head || document.getElementsByTagName("head")[0];
     if (!head) return Boolean(ours);
+
+    // Stash attr name must match setTabProperties's literal exactly.
+    const STASH_ATTR = "data-tabify-rel";
+    const stashed = Array.prototype.slice.call(
+        head.querySelectorAll("[" + STASH_ATTR + "]")
+    ) as Element[];
+    for (let i = 0; i < stashed.length; i++) {
+        const l = stashed[i];
+        const rel = l.getAttribute(STASH_ATTR);
+        if (rel !== null) l.setAttribute("rel", rel);
+        l.removeAttribute(STASH_ATTR);
+    }
 
     const iconLinks = Array.prototype.slice
         .call(head.getElementsByTagName("link"))
