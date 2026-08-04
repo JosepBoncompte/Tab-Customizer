@@ -10,3 +10,18 @@ export function realFaviconUrl(pageUrl: string, size = 48): string {
     url.searchParams.set("size", String(size));
     return url.toString();
 }
+
+/**
+ * Best source for "the icon this tab is showing right now". The tab's own
+ * `favIconUrl` wins because it is what Chrome currently renders, whereas
+ * `_favicon` serves Chrome's cache for the page URL — which still holds our
+ * emoji for a while after a reset, so it can't be trusted as the real icon.
+ */
+export function previewFaviconSrc(
+    favIconUrl: string | undefined,
+    pageUrl: string,
+    size = 48
+): string {
+    if (favIconUrl && /^(https?:|data:)/.test(favIconUrl)) return favIconUrl;
+    return realFaviconUrl(pageUrl, size);
+}

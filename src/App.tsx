@@ -106,6 +106,10 @@ export const App = () => {
     const [scope, setScope] = useState<Scope>("tab");
     const [tabId, setTabId] = useState<number | null>(null);
     const [tabUrl, setTabUrl] = useState("");
+    // The tab's own title/icon, so the preview mirrors the real tab whenever
+    // nothing is customized (notably right after a reset).
+    const [pageTitle, setPageTitle] = useState("");
+    const [pageFaviconUrl, setPageFaviconUrl] = useState<string | undefined>();
     const [canCustomize, setCanCustomize] = useState(true);
     const [initialized, setInitialized] = useState(false);
     // What's actually persisted for this tab/url right now — the loaded
@@ -201,6 +205,8 @@ export const App = () => {
                 }
                 setTabId(id);
                 setTabUrl(tab.url ?? "");
+                setPageTitle(tab.title ?? "");
+                setPageFaviconUrl(tab.favIconUrl);
                 const scriptable = isScriptable(tab.url);
                 setCanCustomize(scriptable);
 
@@ -367,6 +373,8 @@ export const App = () => {
                 emoji={emoji}
                 title={title}
                 pageUrl={tabUrl}
+                pageTitle={pageTitle}
+                pageFaviconUrl={pageFaviconUrl}
                 disabled={!canCustomize}
                 onEmojiChange={handleWriteEmoji}
                 onTitleChange={handleWriteTitle}

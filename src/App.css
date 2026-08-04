@@ -44,6 +44,25 @@
     box-sizing: border-box;
 }
 
+/* The generated popup HTML ships no reset, so the browser's default
+   `body { margin: 8px }` painted a white frame around the container. Chrome
+   owns the popup window's own shape, so the only fix available to us is to
+   fill it edge to edge. `color-scheme` makes Chrome paint the surrounding
+   window in the matching theme too, instead of white. */
+html,
+body {
+    margin: 0;
+    padding: 0;
+    color-scheme: light dark;
+    background-color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+    html,
+    body {
+        background-color: #1e1e1e;
+    }
+}
+
 /* Outline curves to each element's own border-radius (standard in current
    browsers), so buttons and inputs don't need per-element radius overrides. */
 input:focus-visible,

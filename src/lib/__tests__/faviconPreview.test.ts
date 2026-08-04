@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { installChromeMock } from "../../test/chrome-mock";
-import { realFaviconUrl } from "../faviconPreview";
+import { previewFaviconSrc, realFaviconUrl } from "../faviconPreview";
 
 beforeEach(() => {
     installChromeMock();
@@ -48,5 +48,41 @@ describe("realFaviconUrl", () => {
 
     it("returns an empty string for an empty url", () => {
         expect(realFaviconUrl("")).toBe("");
+    });
+});
+
+describe("previewFaviconSrc", () => {
+    it("prefers the tab's live favIconUrl over the cached _favicon lookup", () => {
+        expect(
+            previewFaviconSrc(
+                "https://example.com/real.ico",
+                "https://example.com/page"
+            )
+        ).toBe("https://example.com/real.ico");
+    });
+
+    it("accepts a data: favIconUrl", () => {
+        const data = "data:image/png;base64,AAA";
+        expect(previewFaviconSrc(data, "https://example.com")).toBe(data);
+    });
+
+    it("falls back to the _favicon lookup when the tab reports no favicon", () => {
+        const src = previewFaviconSrc(undefined, "https://example.com/page");
+        expect(new URL(src).pathname).toBe("/_favicon/");
+    });
+
+    // chrome://favicon and chrome-extension:// icons can't be loaded from the
+    // popup, so they must not win over the _favicon lookup.
+    it("ignores a non-loadable favIconUrl scheme and falls back", () => {
+        const src = previewFaviconSrc(
+            "chrome://favicon/https://example.com",
+            "https://example.com/page"
+        );
+        expect(new URL(src).pathname).toBe("/_favicon/");
+    });
+
+    it("returns an empty string when neither source is usable", () => {
+        expect(previewFaviconSrc(undefined, "chrome://extensions")).toBe("");
+        expect(previewFaviconSrc("", "")).toBe("");
     });
 });

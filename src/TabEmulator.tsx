@@ -5,12 +5,15 @@ import {
     useEffect,
     useState,
 } from "react";
-import { realFaviconUrl } from "./lib/faviconPreview";
+import { previewFaviconSrc } from "./lib/faviconPreview";
 
 type Props = {
     emoji: string;
     title: string;
     pageUrl: string;
+    /** The tab's real title/icon, shown as the un-customized preview state. */
+    pageTitle: string;
+    pageFaviconUrl?: string;
     disabled?: boolean;
     onEmojiChange: (event: ChangeEvent<HTMLInputElement>) => void;
     onTitleChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -28,6 +31,8 @@ export const TabEmulator = ({
     emoji,
     title,
     pageUrl,
+    pageTitle,
+    pageFaviconUrl,
     disabled,
     onEmojiChange,
     onTitleChange,
@@ -37,9 +42,9 @@ export const TabEmulator = ({
 }: Props) => {
     const [faviconFailed, setFaviconFailed] = useState(false);
     // A new page gets a fresh attempt at showing its favicon.
-    useEffect(() => setFaviconFailed(false), [pageUrl]);
+    useEffect(() => setFaviconFailed(false), [pageUrl, pageFaviconUrl]);
 
-    const faviconUrl = emoji ? "" : realFaviconUrl(pageUrl);
+    const faviconUrl = emoji ? "" : previewFaviconSrc(pageFaviconUrl, pageUrl);
     const showFavicon = Boolean(faviconUrl) && !faviconFailed;
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -75,10 +80,14 @@ export const TabEmulator = ({
                             onKeyDown={handleKeyDown}
                         />
                     </div>
+                    {/* The tab's real title as the placeholder, so an
+                        un-customized tab previews as itself. Deliberately not a
+                        value: the field must stay empty, or the save path would
+                        persist a "custom" title the user never typed. */}
                     <input
                         type="text"
                         className="title-input"
-                        placeholder="Write a title..."
+                        placeholder={pageTitle || "Write a title..."}
                         value={title}
                         disabled={disabled}
                         onChange={onTitleChange}
