@@ -18,6 +18,7 @@ import {
     sameCustomization,
 } from "./lib/customization";
 import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
+import { pickPreset } from "./lib/presets";
 import { ForgetTarget, tabMatchesForgetTarget } from "./lib/manage";
 import {
     clearCustomization,
@@ -51,35 +52,6 @@ const SCOPE_OPTIONS: Array<{ value: Scope; label: string; hint: string }> = [
         label: "This site",
         hint: "Remember every page on this site, including after you restart the browser.",
     },
-];
-
-const RANDOM_TITLES = [
-    "Docs",
-    "Games",
-    "Work",
-    "Music",
-    "Travel",
-    "Wiki",
-    "Later",
-    "Personal",
-    "Reading",
-    "Inbox",
-    "Project",
-    "Notes",
-];
-const RANDOM_EMOJIS = [
-    "❤️",
-    "🔥",
-    "🎨",
-    "💡",
-    "📆",
-    "💼",
-    "👀",
-    "🚀",
-    "✅",
-    "🎵",
-    "🌿",
-    "⭐",
 ];
 
 // Pages where chrome.scripting can't run, so customization isn't possible.
@@ -356,13 +328,12 @@ export const App = () => {
     };
 
     const handleRandom = () => {
-        track("random_clicked");
-        setTitle(
-            RANDOM_TITLES[Math.floor(Math.random() * RANDOM_TITLES.length)]
-        );
-        setEmoji(
-            RANDOM_EMOJIS[Math.floor(Math.random() * RANDOM_EMOJIS.length)]
-        );
+        const preset = pickPreset();
+        // The preset name is our own fixed vocabulary, not user content, so it
+        // is safe to report and tells us which presets people keep.
+        track("random_clicked", { preset: preset.title });
+        setTitle(preset.title);
+        setEmoji(preset.emoji);
     };
 
     return (
