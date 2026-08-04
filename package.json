@@ -10,7 +10,7 @@
   "scripts": {
     "build": "webpack --config webpack.config.js",
     "watch": "webpack -w --config webpack.config.js",
-    "package": "npm run build && cd dist && zip -r ../tab-customizer-v$npm_package_version.zip .",
+    "package": "npm run build && rm -f tab-customizer-v$npm_package_version.zip && cd dist && zip -r ../tab-customizer-v$npm_package_version.zip .",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "lint:fix": "eslint \"src/**/*.{ts,tsx}\" --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",

@@ -54,7 +54,10 @@ module.exports = {
         new CopyPlugin({
             patterns: [
                 { from: "manifest.json", to: "manifest.json" },
-                { from: "public/icon.png", to: "icon.png" },
+                { from: "public/icon-16.png", to: "icon-16.png" },
+                { from: "public/icon-32.png", to: "icon-32.png" },
+                { from: "public/icon-48.png", to: "icon-48.png" },
+                { from: "public/icon-128.png", to: "icon-128.png" },
             ],
         }),
         ...getHtmlPlugins(["index"]),
@@ -65,6 +68,9 @@ module.exports = {
     output: {
         path: path.join(__dirname, "dist"),
         filename: "[name].js",
+        // Wipe dist/ each build: without this, a file that stops being emitted
+        // (a renamed icon, say) lingers and gets swept into the release zip.
+        clean: true,
     },
 };
 

@@ -2,7 +2,7 @@
     "version": "1.7.0",
     "manifest_version": 3,
     "name": "Tab Customizer",
-    "description": "Change the icon and title of any tab!",
+    "description": "Rename any tab and give it an emoji icon — and keep it for just that tab, that page, or the whole site, even after a restart.",
     "action": {
         "default_popup": "index.html",
         "default_title": "Tab Customizer"
@@ -21,8 +21,9 @@
         "service_worker": "background.js"
     },
     "icons": {
-        "16": "icon.png",
-        "48": "icon.png",
-        "128": "icon.png"
+        "16": "icon-16.png",
+        "32": "icon-32.png",
+        "48": "icon-48.png",
+        "128": "icon-128.png"
     }
 }
