@@ -30,3 +30,8 @@ dist
 .idea/
 
 CLAUDE.md
+
+# Claude Code: machine-local settings and transient agent working notes.
+# .claude/tasks.md (the improvement plan) is tracked deliberately.
+.claude/settings.local.json
+.claude/fix-reports/
