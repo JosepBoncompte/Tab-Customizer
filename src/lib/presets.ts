@@ -39,3 +39,15 @@ export function pickPreset(random: number = Math.random()): Preset {
     const clamped = random < 0 ? 0 : random >= 1 ? 1 - Number.EPSILON : random;
     return PRESETS[Math.floor(clamped * PRESETS.length)];
 }
+
+/**
+ * The preset a typed title corresponds to, ignoring case and surrounding
+ * space. Returns our own Preset object, so callers report our canonical label
+ * rather than the user's raw input — that's what keeps analytics free of typed
+ * text even when the two differ ("dOcS " -> "Docs").
+ */
+export function findPreset(title: string): Preset | undefined {
+    const needle = title.trim().toLowerCase();
+    if (!needle) return undefined;
+    return PRESETS.find((preset) => preset.title.toLowerCase() === needle);
+}

@@ -28,9 +28,10 @@ Reviewer complaints addressed first, then the rest.
    with the tab).
 6. The tab preview now shows the page's real favicon before you pick an emoji; emoji favicons
    render at 64px with shrink-to-fit instead of looking soft.
-7. Privacy: the Amplitude SDK was removed and replaced with a ~40-line HTTP client. No URLs,
-   hostnames, page titles, or emoji characters are ever sent — booleans/enums only. Popup bundle
-   dropped from 321KB to 237KB.
+7. Privacy: the Amplitude SDK was removed and replaced with a ~40-line HTTP client. Page
+   addresses, hostnames, and the title text a user types are never sent. Usage analytics report
+   the chosen icon, the title's shape (preset/custom/empty plus a length bucket) and which preset
+   was used — never the typed text itself. Popup bundle dropped from 321KB to 237KB.
 8. Perf/UX: no-op storage writes and script injections eliminated; Reset only reloads a tab that
    was actually customized; Enter applies immediately; visible focus rings; "Surprise me" label
    on the randomizer; "Reset all tabs" demoted to a subordinate action so it doesn't
@@ -256,8 +257,9 @@ None block the release, but decide on the first two before you submit.
 - **A pre-1.5 (1.4.0) customization loses its title on upgrade.** Records from that era used
   different field names; the emoji is recovered, the title reads back empty. It no longer crashes
   the popup (that was a bug fixed in this branch), but the old title isn't migrated.
-- **`AMPLITUDE_API_KEY` must be set in the build environment** or `npm run package` produces a zip
-  with the analytics code stripped entirely. There is no warning — check it before uploading.
+- **`AMPLITUDE_API_KEY` must be set** or `npm run package` produces a zip with the analytics code
+  stripped entirely. Put it in `.env` (see `.env.example`); the build now prints a warning when it
+  is missing, so this should no longer pass unnoticed.
 - **`reapplyIfTitleHijacked` has a narrow version of the startup-sweep race** that was fixed for
   the main re-apply path: a page rewriting its own title during session restore, before the stale
   tab-record sweep completes, could re-apply from a previous session's record.
@@ -265,7 +267,8 @@ None block the release, but decide on the first two before you submit.
 ## Release checklist (owner-only — not performed by this automation)
 
 - [ ] Run the full manual verification matrix above and confirm every row passes.
-- [ ] Confirm `AMPLITUDE_API_KEY` was set for the build that produced the zip you upload.
+- [ ] Confirm `AMPLITUDE_API_KEY` was set for the build that produced the zip you upload (put it
+      in `.env` — the build prints a warning when it is missing).
 - [ ] Merge `fix/stuck-favicon-and-modernize` to `main` (PR + CI green, or fast-forward if solo).
 - [ ] Tag the release: `git tag v1.7.0` (and push the tag).
 - [ ] Upload `tab-customizer-v1.7.0.zip` to the Chrome Web Store (and Edge Add-ons if

@@ -77,50 +77,104 @@ describe("isCustomized", () => {
     });
 });
 
-// Regression guard for the customization_applied analytics event: it must
-// only ever carry presence booleans, never the raw emoji/title content a
-// user typed. A one-character regression (e.g. `hasEmoji: emoji`) must fail
-// these, rather than only being caught by inspection at the App.tsx call site.
+// Regression guard for the customization_applied analytics event. The rule it
+// pins is deliberately asymmetric: the icon IS reported (a single grapheme from
+// a fixed palette can't carry prose), while the title's TEXT must never appear
+// anywhere in the payload — only its shape, plus our own canonical preset label.
+// A one-character regression (e.g. adding `title` to the payload) must fail
+// these rather than be caught only by inspection at the call site.
 describe("customizationAppliedProps", () => {
-    it("returns strictly booleans, not the raw emoji/title values", () => {
-        const emoji = "🔥";
-        const title = "Secret Project Codename";
-        const props = customizationAppliedProps(emoji, title, "url");
+    const matchPreset = (title: string) =>
+        title.trim().toLowerCase() === "docs" ? { title: "Docs" } : undefined;
 
-        expect(typeof props.hasEmoji).toBe("boolean");
-        expect(typeof props.hasTitle).toBe("boolean");
-        expect(props.hasEmoji).not.toBe(emoji);
-        expect(props.hasTitle).not.toBe(title);
-        expect(props.hasEmoji).toBe(true);
-        expect(props.hasTitle).toBe(true);
-    });
-
-    it("is false for both when emoji/title are empty", () => {
-        expect(customizationAppliedProps("", "", "tab")).toEqual({
-            hasEmoji: false,
-            hasTitle: false,
-            scope: "tab",
-        });
-    });
-
-    it("returns exactly the three allowed keys", () => {
-        const props = customizationAppliedProps("🔥", "Title", "site");
-        expect(Object.keys(props).sort()).toEqual(
-            ["hasEmoji", "hasTitle", "scope"].sort()
-        );
-    });
-
-    it("never contains the emoji or title content anywhere in the result", () => {
-        const emoji = "🦄";
+    it("never contains the title text anywhere in the payload", () => {
         const title = "My Super Secret Tab Title";
         const serialized = JSON.stringify(
-            customizationAppliedProps(emoji, title, "tab")
+            customizationAppliedProps("🦄", title, "tab", matchPreset)
         );
-        expect(serialized).not.toContain(emoji);
         expect(serialized).not.toContain(title);
+        expect(serialized).not.toContain("Secret");
+    });
+
+    it("reports the icon, deliberately", () => {
+        const props = customizationAppliedProps("🔥", "", "tab", matchPreset);
+        expect(props.emoji).toBe("🔥");
+    });
+
+    it("reports our canonical preset label, not the user's casing", () => {
+        const props = customizationAppliedProps(
+            "",
+            "  dOcS ",
+            "url",
+            matchPreset
+        );
+        expect(props.titleKind).toBe("preset");
+        expect(props.preset).toBe("Docs");
+    });
+
+    it("classifies a non-preset title as custom and reports no label", () => {
+        const props = customizationAppliedProps(
+            "",
+            "Client ACME renewal",
+            "url",
+            matchPreset
+        );
+        expect(props.titleKind).toBe("custom");
+        expect(props.preset).toBe("");
+    });
+
+    it("classifies an absent title as empty", () => {
+        const props = customizationAppliedProps("🔥", "", "tab", matchPreset);
+        expect(props.titleKind).toBe("empty");
+        expect(props.titleLength).toBe("0");
+    });
+
+    it("buckets title length instead of reporting it exactly", () => {
+        const bucket = (title: string) =>
+            customizationAppliedProps("", title, "tab", matchPreset)
+                .titleLength;
+        expect(bucket("")).toBe("0");
+        expect(bucket("abc")).toBe("1-5");
+        expect(bucket("abcdef")).toBe("6-12");
+        expect(bucket("a".repeat(20))).toBe("13-30");
+        expect(bucket("a".repeat(60))).toBe("31+");
+    });
+
+    it("keeps presence booleans strictly boolean", () => {
+        const props = customizationAppliedProps(
+            "🔥",
+            "Work",
+            "url",
+            matchPreset
+        );
+        expect(typeof props.hasEmoji).toBe("boolean");
+        expect(typeof props.hasTitle).toBe("boolean");
+        expect(props.hasTitle).not.toBe("Work");
+    });
+
+    it("returns exactly the allowed keys", () => {
+        const props = customizationAppliedProps(
+            "🔥",
+            "Docs",
+            "site",
+            matchPreset
+        );
+        expect(Object.keys(props).sort()).toEqual(
+            [
+                "emoji",
+                "hasEmoji",
+                "hasTitle",
+                "preset",
+                "scope",
+                "titleKind",
+                "titleLength",
+            ].sort()
+        );
     });
 
     it("passes scope through unchanged", () => {
-        expect(customizationAppliedProps("", "", "site").scope).toBe("site");
+        expect(
+            customizationAppliedProps("", "", "site", matchPreset).scope
+        ).toBe("site");
     });
 });

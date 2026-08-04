@@ -18,7 +18,7 @@ import {
     sameCustomization,
 } from "./lib/customization";
 import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
-import { pickPreset } from "./lib/presets";
+import { findPreset, pickPreset } from "./lib/presets";
 import { ForgetTarget, tabMatchesForgetTarget } from "./lib/manage";
 import {
     clearCustomization,
@@ -203,7 +203,7 @@ export const App = () => {
         // Spread into a fresh literal: `track`'s Record<string,...> parameter
         // rejects a named interface directly (missing index signature).
         track("customization_applied", {
-            ...customizationAppliedProps(emoji, title, scope),
+            ...customizationAppliedProps(emoji, title, scope, findPreset),
         });
         const color = mode === "dark" ? "#ddd" : "#222";
         const faviconDataUrl = emoji ? emojiToFaviconDataUrl(emoji, color) : "";
@@ -279,7 +279,7 @@ export const App = () => {
 
     const handleChooseEmoji = (selected: string) => {
         setEmoji(selected);
-        track("emoji_selected");
+        track("emoji_selected", { emoji: selected });
     };
 
     const handleReset = () => {
