@@ -16,6 +16,7 @@ import {
     EMPTY_CUSTOMIZATION,
     isCustomized,
     sameCustomization,
+    PopupCustomization,
 } from "./lib/customization";
 import { emojiToFaviconDataUrl, lastGrapheme } from "./lib/emoji";
 import { findPreset, pickPreset } from "./lib/presets";
@@ -24,15 +25,21 @@ import {
     clearCustomization,
     clearSiteCustomization,
     clearUrlCustomization,
+    findUrlCustomization,
     getCustomization,
     getSiteCustomization,
-    getUrlCustomization,
+    normalizeUrl,
     setCustomization,
     setSiteCustomization,
     setUrlCustomization,
 } from "./lib/storage";
 import { track } from "./lib/track";
-import { ExtensionMessage, SavedCustomization, Scope } from "./lib/types";
+import {
+    ExtensionMessage,
+    SavedCustomization,
+    Scope,
+    TabCustomization,
+} from "./lib/types";
 
 type Mode = "dark" | "light";
 
@@ -45,7 +52,7 @@ const SCOPE_OPTIONS: Array<{ value: Scope; label: string; hint: string }> = [
     {
         value: "url",
         label: "This page",
-        hint: "Remember this exact page address, including after you restart the browser.",
+        hint: "Remember this page address, including after you restart the browser. You can use * as a wildcard.",
     },
     {
         value: "site",
@@ -76,6 +83,7 @@ export const App = () => {
     const [emoji, setEmoji] = useState("");
     const [title, setTitle] = useState("");
     const [scope, setScope] = useState<Scope>("tab");
+    const [urlPattern, setUrlPattern] = useState("");
     const [tabId, setTabId] = useState<number | null>(null);
     const [tabUrl, setTabUrl] = useState("");
     // The tab's own title/icon, so the preview mirrors the real tab whenever
@@ -118,28 +126,43 @@ export const App = () => {
     // is stored. Reusable so a "forget" that affects this exact tab can
     // re-derive what (if anything) still applies, instead of guessing.
     const loadTabState = useCallback(async (id: number, url: string) => {
+        const defaultPattern = normalizeUrl(url) ?? url;
         const existing = await getCustomization(id);
         if (existing && (existing.customTitle || existing.emojiText)) {
+            const loadedPattern =
+                existing.scope === "url"
+                    ? (existing.urlPattern ??
+                      normalizeUrl(existing.url) ??
+                      existing.url)
+                    : "";
             setTitle(existing.customTitle);
             setEmoji(existing.emojiText);
             setScope(existing.scope);
+            setUrlPattern(
+                existing.scope === "url" ? loadedPattern : defaultPattern
+            );
             savedRef.current = {
                 emoji: existing.emojiText,
                 title: existing.customTitle,
                 scope: existing.scope,
+                ...(existing.scope === "url"
+                    ? { urlPattern: loadedPattern }
+                    : {}),
             };
             appliedRef.current = true;
             return;
         }
-        const urlCust = url ? await getUrlCustomization(url) : undefined;
-        if (urlCust) {
-            setTitle(urlCust.customTitle);
-            setEmoji(urlCust.emojiText);
+        const urlMatch = url ? await findUrlCustomization(url) : undefined;
+        if (urlMatch) {
+            setTitle(urlMatch.value.customTitle);
+            setEmoji(urlMatch.value.emojiText);
             setScope("url");
+            setUrlPattern(urlMatch.pattern);
             savedRef.current = {
-                emoji: urlCust.emojiText,
-                title: urlCust.customTitle,
+                emoji: urlMatch.value.emojiText,
+                title: urlMatch.value.customTitle,
                 scope: "url",
+                urlPattern: urlMatch.pattern,
             };
             appliedRef.current = true;
             return;
@@ -149,6 +172,7 @@ export const App = () => {
             setTitle(site.customTitle);
             setEmoji(site.emojiText);
             setScope("site");
+            setUrlPattern(defaultPattern);
             savedRef.current = {
                 emoji: site.emojiText,
                 title: site.customTitle,
@@ -160,6 +184,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
+        setUrlPattern(defaultPattern);
         savedRef.current = EMPTY_CUSTOMIZATION;
         appliedRef.current = false;
     }, []);
@@ -195,9 +220,16 @@ export const App = () => {
 
     const submit = useCallback(() => {
         if (tabId == null || !canCustomize) return;
+        const defaultPattern = normalizeUrl(tabUrl) ?? tabUrl;
+        const effectivePattern =
+            scope === "url" ? urlPattern.trim() || defaultPattern : "";
+        const current: PopupCustomization =
+            scope === "url"
+                ? { emoji, title, scope, urlPattern: effectivePattern }
+                : { emoji, title, scope };
         // Nothing actually changed since the last save (e.g. the popup was
         // just opened) — skip the storage write and script injection.
-        if (sameCustomization({ emoji, title, scope }, savedRef.current)) {
+        if (sameCustomization(current, savedRef.current)) {
             return;
         }
         // Spread into a fresh literal: `track`'s Record<string,...> parameter
@@ -207,6 +239,9 @@ export const App = () => {
         });
         const color = mode === "dark" ? "#ddd" : "#222";
         const faviconDataUrl = emoji ? emojiToFaviconDataUrl(emoji, color) : "";
+        const previous = savedRef.current;
+        const previousPattern =
+            previous.scope === "url" ? previous.urlPattern : undefined;
 
         // Nothing set: clear records rather than persist empty values, and let
         // the page keep its own title/favicon (apply with an empty favicon
@@ -214,7 +249,15 @@ export const App = () => {
         if (!emoji && !title) {
             void clearCustomization(tabId);
             if (tabUrl) {
-                void clearUrlCustomization(tabUrl);
+                const patternsToClear = new Set<string>();
+                if (previousPattern) patternsToClear.add(previousPattern);
+                if (scope === "url" && effectivePattern) {
+                    patternsToClear.add(effectivePattern);
+                }
+                if (patternsToClear.size === 0) patternsToClear.add(tabUrl);
+                for (const pattern of patternsToClear) {
+                    void clearUrlCustomization(pattern);
+                }
                 void clearSiteCustomization(tabUrl);
             }
         } else {
@@ -223,7 +266,13 @@ export const App = () => {
                 customTitle: title,
                 customFaviconDataUrl: faviconDataUrl,
             };
-            void setCustomization(tabId, { ...saved, url: tabUrl, scope });
+            const tabRecord: TabCustomization = {
+                ...saved,
+                url: tabUrl,
+                scope,
+                ...(scope === "url" ? { urlPattern: effectivePattern } : {}),
+            };
+            void setCustomization(tabId, tabRecord);
             appliedRef.current = true;
             if (tabUrl) {
                 // Only clear the *other* tiers when the user actually
@@ -232,23 +281,31 @@ export const App = () => {
                 // text within the same scope) must not wipe out a coexisting
                 // record in a different tier (e.g. a site-wide memory set
                 // from a different page of the same site).
-                const scopeChanged = scope !== savedRef.current.scope;
+                const scopeChanged = scope !== previous.scope;
                 if (scope === "url") {
-                    void setUrlCustomization(tabUrl, saved);
+                    if (
+                        previousPattern &&
+                        previousPattern !== effectivePattern
+                    ) {
+                        void clearUrlCustomization(previousPattern);
+                    }
+                    void setUrlCustomization(effectivePattern, saved);
                     if (scopeChanged) void clearSiteCustomization(tabUrl);
                 } else if (scope === "site") {
                     void setSiteCustomization(tabUrl, saved);
-                    if (scopeChanged) void clearUrlCustomization(tabUrl);
+                    if (scopeChanged) {
+                        void clearUrlCustomization(previousPattern ?? tabUrl);
+                    }
                 } else if (scopeChanged) {
-                    void clearUrlCustomization(tabUrl);
+                    void clearUrlCustomization(previousPattern ?? tabUrl);
                     void clearSiteCustomization(tabUrl);
                 }
             }
         }
-        savedRef.current = { emoji, title, scope };
+        savedRef.current = current;
 
         sendMessage({ type: "apply", tabId, title, faviconDataUrl });
-    }, [tabId, canCustomize, mode, emoji, title, tabUrl, scope]);
+    }, [tabId, canCustomize, mode, emoji, title, tabUrl, scope, urlPattern]);
 
     // Single debounced write whenever the inputs settle.
     useEffect(() => {
@@ -294,6 +351,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
+        setUrlPattern(normalizeUrl(tabUrl) ?? tabUrl);
         savedRef.current = EMPTY_CUSTOMIZATION;
         appliedRef.current = false;
         if (tabId != null && wasCustomized) {
@@ -306,6 +364,7 @@ export const App = () => {
         setTitle("");
         setEmoji("");
         setScope("tab");
+        setUrlPattern(normalizeUrl(tabUrl) ?? tabUrl);
         savedRef.current = EMPTY_CUSTOMIZATION;
         appliedRef.current = false;
         sendMessage({ type: "restoreAll" });
@@ -389,6 +448,35 @@ export const App = () => {
                         </label>
                     ))}
                 </div>
+                {scope === "url" && (
+                    <div className="urlPatternField">
+                        <label
+                            className="urlPatternLabel"
+                            htmlFor="url-pattern"
+                        >
+                            URL to remember
+                        </label>
+                        <input
+                            id="url-pattern"
+                            type="text"
+                            className="urlPatternInput"
+                            value={urlPattern}
+                            placeholder="https://example.com/docs/*"
+                            spellCheck={false}
+                            disabled={!canCustomize}
+                            onChange={(event) =>
+                                setUrlPattern(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter") submit();
+                            }}
+                        />
+                        <p className="scope-hint">
+                            Use * as a wildcard. Encoded and decoded URLs (e.g.
+                            %20 and spaces) match the same.
+                        </p>
+                    </div>
+                )}
                 <p className="scope-hint">
                     “This tab” is forgotten automatically when you close the
                     tab.

@@ -55,6 +55,30 @@ describe("tabMatchesForgetTarget", () => {
         );
     });
 
+    it("matches a url target that is a wildcard pattern, ignoring encoding", () => {
+        const target = {
+            url: "https://dev.azure.com/geovictoria/Wiki%20Geovictoria%20Desarrolladores/*",
+        };
+        expect(
+            tabMatchesForgetTarget(
+                "https://dev.azure.com/geovictoria/Wiki%20Geovictoria%20Desarrolladores/_wiki/wikis/x/1/API",
+                target
+            )
+        ).toBe(true);
+        expect(
+            tabMatchesForgetTarget(
+                "https://dev.azure.com/geovictoria/Wiki Geovictoria Desarrolladores/_wiki/wikis/x/1/API",
+                target
+            )
+        ).toBe(true);
+        expect(
+            tabMatchesForgetTarget(
+                "https://dev.azure.com/geovictoria/Other/_wiki/x",
+                target
+            )
+        ).toBe(false);
+    });
+
     it("matches an origin target for any url on that origin", () => {
         const target = { origin: "https://a.com" };
         expect(tabMatchesForgetTarget("https://a.com/x", target)).toBe(true);

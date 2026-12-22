@@ -75,9 +75,13 @@ export const CustomizationList = ({ onForget }: Props) => {
                             {row.title && (
                                 <span className="manageTitle">{row.title}</span>
                             )}
-                            <span className="manageMeta">
-                                {row.kind === "site" ? "whole site" : "page"} ·{" "}
-                                {row.hostname}
+                            <span className="manageMeta" title={row.key}>
+                                {row.kind === "site"
+                                    ? "whole site"
+                                    : row.key.includes("*")
+                                      ? "URL pattern"
+                                      : "page"}{" "}
+                                · {row.hostname}
                             </span>
                         </span>
                         <button
