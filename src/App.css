@@ -368,6 +368,32 @@ input:disabled {
     text-align: center;
 }
 
+.urlPatternField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.urlPatternLabel {
+    font-size: 11px;
+    color: var(--tabify-muted);
+}
+
+.urlPatternInput {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    background-color: var(--btn-bg);
+    color: var(--tabify-fg);
+    font-family: inherit;
+    font-size: 12px;
+}
+.urlPatternInput:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .submitButtonDiv {
     display: flex;
     align-items: center;

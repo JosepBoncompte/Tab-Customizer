@@ -3,7 +3,7 @@
 // semantics without duplicating parsing logic.
 
 import { SavedCustomization } from "./types";
-import { normalizeUrl } from "./storage";
+import { urlMatchesPattern } from "./urlPattern";
 
 /** A record with neither a title nor a favicon would render as a blank row. */
 export function hasSavedContent(value: SavedCustomization): boolean {
@@ -32,7 +32,7 @@ export function tabMatchesForgetTarget(
     target: ForgetTarget
 ): boolean {
     if (target.url != null) {
-        return normalizeUrl(tabUrl) === target.url;
+        return urlMatchesPattern(tabUrl, target.url);
     }
     if (target.origin != null) {
         try {

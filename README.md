@@ -18,6 +18,7 @@ It lets you personalize tab titles and changing icons for emojis, and letters.
 - ✅ Works on Chrome
 - ✅ Works on Edge
 - ✅ Choose how long it sticks 🔒 — just this tab, this page, or your whole site (page & site survive closing and reopening the browser)
+- ✅ Page scope accepts a URL pattern with `*` wildcards, matching URL-encoded and decoded forms alike
 - ✅ allow to add emojis or letters as Icons ❤️🔥
 - ✅ fast access to native emojis
 - ✅ can reset 🎚️ a single tab, or hit **Reset all tabs** to revert everything at once

@@ -7,6 +7,7 @@ import {
     SavedCustomization,
     Scope,
     TABIFY_FAVICON_ID,
+    TabCustomization,
 } from "./lib/types";
 import { hasSavedContent, tabMatchesForgetTarget } from "./lib/manage";
 import {
@@ -15,10 +16,12 @@ import {
     clearSiteCustomization,
     clearStaleTabRecords,
     clearUrlCustomization,
+    findUrlCustomization,
     getCustomization,
     getSiteCustomization,
     getUrlCustomization,
 } from "./lib/storage";
+import { urlMatchesPattern } from "./lib/urlPattern";
 
 // Help page shown on uninstall (the only thing that can run post-uninstall).
 // Explains how to clear a genuinely stuck favicon (clear "Cached images and
@@ -111,12 +114,21 @@ export async function lookupCustomization(
     url: string
 ): Promise<SavedCustomization | undefined> {
     const tabCust = await getCustomization(tabId);
-    if (tabCust && sameOrigin(tabCust.url, url) && hasSavedContent(tabCust)) {
+    if (tabCust && hasSavedContent(tabCust) && tabRecordMatches(tabCust, url)) {
         return tabCust;
     }
     const urlCust = await getUrlCustomization(url);
     if (urlCust && hasSavedContent(urlCust)) return urlCust;
     return getSiteCustomization(url);
+}
+
+// A page-scoped tab record follows the URL/pattern it was saved with (it must
+// not leak onto other same-origin pages); tab/site records stay origin-scoped.
+function tabRecordMatches(tabCust: TabCustomization, url: string): boolean {
+    if (tabCust.scope === "url") {
+        return urlMatchesPattern(url, tabCust.urlPattern ?? tabCust.url);
+    }
+    return sameOrigin(tabCust.url, url);
 }
 
 async function reapply(tabId: number, url: string): Promise<void> {
@@ -166,7 +178,10 @@ function restoreTab(tabId: number): Promise<void> {
                     void chrome.runtime.lastError;
                     await clearCustomization(tabId);
                     if (url) {
-                        await clearUrlCustomization(url);
+                        const urlCust = await findUrlCustomization(url);
+                        if (urlCust) {
+                            await clearUrlCustomization(urlCust.pattern);
+                        }
                         await clearSiteCustomization(url);
                     }
                     chrome.tabs.reload(tabId, () => {

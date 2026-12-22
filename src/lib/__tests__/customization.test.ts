@@ -31,6 +31,25 @@ describe("sameCustomization", () => {
         expect(sameCustomization(base, { ...base, scope: "url" })).toBe(false);
     });
 
+    it("compares the url pattern only for the url scope", () => {
+        const base = {
+            emoji: "🔥",
+            title: "Work",
+            scope: "url" as const,
+            urlPattern: "https://a.com/docs/*",
+        };
+        expect(sameCustomization(base, { ...base })).toBe(true);
+        expect(
+            sameCustomization(base, { ...base, urlPattern: "https://a.com/*" })
+        ).toBe(false);
+        expect(
+            sameCustomization(
+                { emoji: "🔥", title: "Work", scope: "tab", urlPattern: "a" },
+                { emoji: "🔥", title: "Work", scope: "tab", urlPattern: "b" }
+            )
+        ).toBe(true);
+    });
+
     // Transitions 1/7/9 rely on structural (not identity) equality here — a
     // freshly built empty object must still match the shared constant.
     it("is true comparing EMPTY_CUSTOMIZATION against an equal plain object", () => {

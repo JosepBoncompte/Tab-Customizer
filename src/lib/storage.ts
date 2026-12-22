@@ -12,6 +12,7 @@ import {
     TabCustomization,
     URL_KEY_PREFIX,
 } from "./types";
+import { normalizeUrlPattern, urlMatchesPattern } from "./urlPattern";
 
 function originKey(origin: string): string {
     return `${SITE_KEY_PREFIX}${origin}`;
@@ -35,8 +36,13 @@ export function normalizeUrl(url: string): string | null {
     }
 }
 
-function urlKey(url: string): string | null {
+function exactUrlKey(url: string): string | null {
     const normalized = normalizeUrl(url);
+    return normalized === null ? null : `${URL_KEY_PREFIX}${normalized}`;
+}
+
+function urlPatternKey(pattern: string): string | null {
+    const normalized = normalizeUrlPattern(pattern);
     return normalized === null ? null : `${URL_KEY_PREFIX}${normalized}`;
 }
 
@@ -52,6 +58,7 @@ type StoredTabCustomization = {
     customTitle?: string;
     customFaviconDataUrl?: string;
     url?: string;
+    urlPattern?: string;
 };
 
 function normalizeTabCustomization(
@@ -64,6 +71,9 @@ function normalizeTabCustomization(
         customFaviconDataUrl: stored.customFaviconDataUrl ?? "",
         url: stored.url ?? "",
         scope,
+        ...(typeof stored.urlPattern === "string"
+            ? { urlPattern: stored.urlPattern }
+            : {}),
     };
 }
 
@@ -103,27 +113,75 @@ export function clearCustomization(tabId: number): Promise<void> {
     });
 }
 
-export function getUrlCustomization(
+export interface UrlCustomizationMatch {
+    /** The stored URL or wildcard pattern this record was saved under. */
+    pattern: string;
+    value: SavedCustomization;
+}
+
+/**
+ * Find the URL-scoped record for a page: an exact normalized-url record wins,
+ * otherwise the most specific matching wildcard pattern (most literal
+ * characters; ties broken deterministically by key).
+ */
+export function findUrlCustomization(
     url: string
-): Promise<SavedCustomization | undefined> {
-    const key = urlKey(url);
-    if (key === null) return Promise.resolve(undefined);
+): Promise<UrlCustomizationMatch | undefined> {
+    const exactKey = exactUrlKey(url);
+    if (exactKey === null) return Promise.resolve(undefined);
+    const exactPattern = exactKey.slice(URL_KEY_PREFIX.length);
     return new Promise((resolve) => {
-        chrome.storage.local.get([key], (res) => {
-            if (chrome.runtime.lastError) {
+        chrome.storage.local.get(null, (all) => {
+            if (chrome.runtime.lastError || !all) {
                 resolve(undefined);
                 return;
             }
-            resolve(res[key] as SavedCustomization | undefined);
+            if (all[exactKey] !== undefined) {
+                resolve({
+                    pattern: exactPattern,
+                    value: all[exactKey] as SavedCustomization,
+                });
+                return;
+            }
+            let bestPattern: string | undefined;
+            let bestValue: SavedCustomization | undefined;
+            let bestScore = -1;
+            for (const key of Object.keys(all)) {
+                if (!key.startsWith(URL_KEY_PREFIX)) continue;
+                const pattern = key.slice(URL_KEY_PREFIX.length);
+                if (pattern === exactPattern) continue;
+                if (!urlMatchesPattern(url, pattern)) continue;
+                const score = pattern.replace(/\*/g, "").length;
+                if (
+                    score > bestScore ||
+                    (score === bestScore &&
+                        (bestPattern === undefined || pattern < bestPattern))
+                ) {
+                    bestPattern = pattern;
+                    bestValue = all[key] as SavedCustomization;
+                    bestScore = score;
+                }
+            }
+            resolve(
+                bestPattern !== undefined && bestValue !== undefined
+                    ? { pattern: bestPattern, value: bestValue }
+                    : undefined
+            );
         });
     });
 }
 
+export async function getUrlCustomization(
+    url: string
+): Promise<SavedCustomization | undefined> {
+    return (await findUrlCustomization(url))?.value;
+}
+
 export function setUrlCustomization(
-    url: string,
+    urlOrPattern: string,
     value: SavedCustomization
 ): Promise<void> {
-    const key = urlKey(url);
+    const key = urlPatternKey(urlOrPattern);
     if (key === null) return Promise.resolve();
     return new Promise((resolve) => {
         chrome.storage.local.set({ [key]: value }, () => {
@@ -133,8 +191,8 @@ export function setUrlCustomization(
     });
 }
 
-export function clearUrlCustomization(url: string): Promise<void> {
-    const key = urlKey(url);
+export function clearUrlCustomization(urlOrPattern: string): Promise<void> {
+    const key = urlPatternKey(urlOrPattern);
     if (key === null) return Promise.resolve();
     return new Promise((resolve) => {
         chrome.storage.local.remove([key], () => {
