@@ -4,6 +4,7 @@ import {
     clearAllCustomizations,
     clearStaleTabRecords,
     clearUrlCustomization,
+    findUrlCustomization,
     getAllCustomizations,
     getCustomization,
     normalizeUrl,
@@ -62,6 +63,63 @@ describe("url-scoped customizations", () => {
     it("stores under a url: prefixed key", async () => {
         await setUrlCustomization("https://a.com/x", CUST);
         expect(mock.storage["url:https://a.com/x"]).toEqual(CUST);
+    });
+});
+
+describe("url-pattern customizations", () => {
+    const PATTERN = "https://example.com/My%20Docs%20Portal/*";
+    const ENCODED_URL =
+        "https://example.com/My%20Docs%20Portal/_wiki/wikis/Manual-Basico-Desarrollador.wiki/9186/API-empresas-contratistas";
+    const DECODED_URL =
+        "https://example.com/My Docs Portal/_wiki/wikis/Manual-Basico-Desarrollador.wiki/9186/API-empresas-contratistas";
+
+    it("matches a wildcard pattern regardless of url encoding", async () => {
+        await setUrlCustomization(PATTERN, CUST);
+        expect(await getUrlCustomization(ENCODED_URL)).toEqual(CUST);
+        expect(await getUrlCustomization(DECODED_URL)).toEqual(CUST);
+        expect(
+            await getUrlCustomization("https://example.com/Other/_wiki/x")
+        ).toBeUndefined();
+    });
+
+    it("findUrlCustomization returns the pattern that matched", async () => {
+        await setUrlCustomization(PATTERN, CUST);
+        expect(await findUrlCustomization(DECODED_URL)).toEqual({
+            pattern: PATTERN,
+            value: CUST,
+        });
+    });
+
+    it("prefers an exact url record over matching patterns", async () => {
+        const exact: SavedCustomization = { ...CUST, customTitle: "Exact" };
+        await setUrlCustomization("https://a.com/docs/*", CUST);
+        await setUrlCustomization("https://a.com/docs/x", exact);
+        expect(await getUrlCustomization("https://a.com/docs/x")).toEqual(
+            exact
+        );
+        expect(await getUrlCustomization("https://a.com/docs/y")).toEqual(CUST);
+    });
+
+    it("prefers the most specific matching pattern", async () => {
+        const broad: SavedCustomization = { ...CUST, customTitle: "Broad" };
+        const specific: SavedCustomization = {
+            ...CUST,
+            customTitle: "Specific",
+        };
+        await setUrlCustomization("https://a.com/*", broad);
+        await setUrlCustomization("https://a.com/docs/*", specific);
+        expect(await getUrlCustomization("https://a.com/docs/x")).toEqual(
+            specific
+        );
+        expect(await getUrlCustomization("https://a.com/blog/x")).toEqual(
+            broad
+        );
+    });
+
+    it("clearUrlCustomization removes the pattern record", async () => {
+        await setUrlCustomization(PATTERN, CUST);
+        await clearUrlCustomization(PATTERN);
+        expect(await getUrlCustomization(ENCODED_URL)).toBeUndefined();
     });
 });
 

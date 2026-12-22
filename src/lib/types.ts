@@ -27,6 +27,8 @@ export interface TabCustomization extends SavedCustomization {
     url: string;
     /** Which tier (if any) this customization is also persisted under. */
     scope: Scope;
+    /** Configured URL pattern for `url` scope (absent on legacy records). */
+    urlPattern?: string;
 }
 
 /** Messages the popup sends to the background service worker. */

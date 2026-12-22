@@ -55,6 +55,27 @@ describe("tabMatchesForgetTarget", () => {
         );
     });
 
+    it("matches a url target that is a wildcard pattern, ignoring encoding", () => {
+        const target = {
+            url: "https://example.com/My%20Docs%20Portal/*",
+        };
+        expect(
+            tabMatchesForgetTarget(
+                "https://example.com/My%20Docs%20Portal/_wiki/wikis/x/1/API",
+                target
+            )
+        ).toBe(true);
+        expect(
+            tabMatchesForgetTarget(
+                "https://example.com/My Docs Portal/_wiki/wikis/x/1/API",
+                target
+            )
+        ).toBe(true);
+        expect(
+            tabMatchesForgetTarget("https://example.com/Other/_wiki/x", target)
+        ).toBe(false);
+    });
+
     it("matches an origin target for any url on that origin", () => {
         const target = { origin: "https://a.com" };
         expect(tabMatchesForgetTarget("https://a.com/x", target)).toBe(true);

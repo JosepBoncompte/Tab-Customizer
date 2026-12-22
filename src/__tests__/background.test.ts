@@ -109,6 +109,44 @@ describe("lookupCustomization", () => {
     it("returns undefined when nothing is stored", async () => {
         expect(await lookupCustomization(1, "https://a.com/x")).toBeUndefined();
     });
+
+    it("applies a wildcard url record regardless of url encoding", async () => {
+        await setUrlCustomization(
+            "https://example.com/My%20Docs%20Portal/*",
+            URL_CUST
+        );
+        expect(
+            await lookupCustomization(
+                1,
+                "https://example.com/My%20Docs%20Portal/_wiki/x"
+            )
+        ).toEqual(URL_CUST);
+        expect(
+            await lookupCustomization(
+                1,
+                "https://example.com/My Docs Portal/_wiki/x"
+            )
+        ).toEqual(URL_CUST);
+        expect(
+            await lookupCustomization(1, "https://example.com/Other/_wiki/x")
+        ).toBeUndefined();
+    });
+
+    it("keeps a page-scoped tab record bound to its url pattern", async () => {
+        const pageTabCust: TabCustomization = {
+            ...TAB_CUST,
+            scope: "url",
+            urlPattern: "https://a.com/docs/*",
+        };
+        await setCustomization(1, pageTabCust);
+
+        expect(await lookupCustomization(1, "https://a.com/docs/one")).toEqual(
+            pageTabCust
+        );
+        expect(
+            await lookupCustomization(1, "https://a.com/other")
+        ).toBeUndefined();
+    });
 });
 
 const SITE_SCOPED_TAB_CUST: TabCustomization = {
@@ -196,6 +234,37 @@ describe("forgetCustomization", () => {
         await forgetCustomization({ type: "forget", url: "https://a.com/x" });
 
         expect(await getUrlCustomization("https://a.com/x")).toBeUndefined();
+    });
+
+    it("(f) forgets a wildcard pattern record and reloads matching tabs regardless of encoding", async () => {
+        const pattern = "https://example.com/My%20Docs%20Portal/*";
+        await setUrlCustomization(pattern, URL_CUST);
+        mock.tabs.push(
+            {
+                id: 7,
+                url: "https://example.com/My%20Docs%20Portal/_wiki/a",
+            },
+            {
+                id: 8,
+                url: "https://example.com/My Docs Portal/_wiki/b",
+            },
+            {
+                id: 9,
+                url: "https://example.com/Other/_wiki/c",
+            }
+        );
+        mock.executeScriptBehavior[7] = true;
+        mock.executeScriptBehavior[8] = true;
+        mock.executeScriptBehavior[9] = true;
+
+        await forgetCustomization({ type: "forget", url: pattern });
+
+        expect(
+            await getUrlCustomization(
+                "https://example.com/My%20Docs%20Portal/_wiki/a"
+            )
+        ).toBeUndefined();
+        expect(mock.reloadedTabIds).toEqual([7, 8]);
     });
 });
 

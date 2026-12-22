@@ -7,6 +7,8 @@ export interface PopupCustomization {
     readonly emoji: string;
     readonly title: string;
     readonly scope: Scope;
+    /** URL/pattern for the `url` scope; ignored for other scopes. */
+    readonly urlPattern?: string;
 }
 
 // Frozen: this is a shared module constant used as both a ref initializer and
@@ -26,7 +28,10 @@ export function sameCustomization(
     a: PopupCustomization,
     b: PopupCustomization
 ): boolean {
-    return a.emoji === b.emoji && a.title === b.title && a.scope === b.scope;
+    if (a.emoji !== b.emoji || a.title !== b.title || a.scope !== b.scope) {
+        return false;
+    }
+    return a.scope !== "url" || (a.urlPattern ?? "") === (b.urlPattern ?? "");
 }
 
 /** How a title relates to our own preset vocabulary. */
